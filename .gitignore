@@ -4,7 +4,20 @@
 [Bb]uild/
 [Bb]uilds/
 [Ll]ogs/
-UserSettings/
+[Uu]ser[Ss]ettings/
 
+# IDE / Editor files
+.vscode/
+.idea/
+*.csproj
+*.sln
+*.slnx
+*.user
+*.unityproj
+*.pidb
+*.booproj
+*.svd
+
+# OS junk
 .DS_Store
 Thumbs.db
