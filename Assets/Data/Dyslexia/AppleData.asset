@@ -16,4 +16,4 @@ MonoBehaviour:
   correctImage: {fileID: -7832214784768987486, guid: fdc83fe500792ae4481e07e32f18b0f1, type: 3}
   wrongImages:
   - {fileID: -4656658513182322354, guid: 588c3e9f8f0deab40a1f4d0f587aaaf1, type: 3}
-  - {fileID: 6168083732550661486, guid: c504353fe3bbd2c4fb21e6fb959568d0, type: 3}
+  - {fileID: 6168083732550661486, guid: 4c1a11fc455b2804ca14f0bc5a04d69e, type: 3}

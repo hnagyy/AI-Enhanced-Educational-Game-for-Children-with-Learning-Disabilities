@@ -1,10 +1,19 @@
 fileFormatVersion: 2
+<<<<<<<< HEAD:Assets/Graphics/Dyslexia/Owl/Happier_Owl 1.png.meta
+guid: aa8ee4da3bedc3d45ab4eba74cd9cdf6
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: 6446900295559610652
+    second: Happier_Owl 1_0
+========
 guid: cae84459c45bfc048a7f241b024ce56d
 TextureImporter:
   internalIDToNameTable:
   - first:
       213: 1075993247170539406
     second: cat_0
+>>>>>>>> 55de827e4429fb5eb61fb298f9a600dd4a60ca41:Assets/Graphics/Auditory/level1/cat.png.meta
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -178,6 +187,15 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
+<<<<<<<< HEAD:Assets/Graphics/Dyslexia/Owl/Happier_Owl 1.png.meta
+      name: Happier_Owl 1_0
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 8
+        width: 1024
+        height: 1470
+========
       name: cat_0
       rect:
         serializedVersion: 2
@@ -185,6 +203,7 @@ TextureImporter:
         y: 0
         width: 210
         height: 190
+>>>>>>>> 55de827e4429fb5eb61fb298f9a600dd4a60ca41:Assets/Graphics/Auditory/level1/cat.png.meta
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -193,8 +212,13 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
+<<<<<<<< HEAD:Assets/Graphics/Dyslexia/Owl/Happier_Owl 1.png.meta
+      spriteID: c11013369adf77950800000000000000
+      internalID: 6446900295559610652
+========
       spriteID: e8fa15e4822beee00800000000000000
       internalID: 1075993247170539406
+>>>>>>>> 55de827e4429fb5eb61fb298f9a600dd4a60ca41:Assets/Graphics/Auditory/level1/cat.png.meta
       vertices: []
       indices: 
       edges: []
@@ -213,7 +237,11 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
+<<<<<<<< HEAD:Assets/Graphics/Dyslexia/Owl/Happier_Owl 1.png.meta
+      Happier_Owl 1_0: 6446900295559610652
+========
       cat_0: 1075993247170539406
+>>>>>>>> 55de827e4429fb5eb61fb298f9a600dd4a60ca41:Assets/Graphics/Auditory/level1/cat.png.meta
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 
