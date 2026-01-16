@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f43a45fb84e590d4f9ad1218c96657bf, type: 3}
+  m_Name: CarData
+  m_EditorClassIdentifier: Assembly-CSharp::WordImageData
+  word: Car
+  correctImage: {fileID: -8030835215644163416, guid: 9539ba2417d17d348a437c6b9c1aebc4, type: 3}
+  wrongImages:
+  - {fileID: 8868729072188591806, guid: 90154f132baabd244b0d9bcbc276e525, type: 3}
+  - {fileID: -7832214784768987486, guid: fdc83fe500792ae4481e07e32f18b0f1, type: 3}
