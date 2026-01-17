@@ -65,9 +65,8 @@ public class MatchGameManager : MonoBehaviour
             }
             else
             {
-                Debug.Log("Max stars reached — holding final state.");
-                wordText.text = "CORRECT!";
-                SetResultImage(5);
+                // Already at max stars: still show feedback, then next question
+                StartCoroutine(HandleFinalCorrectAnswer());
             }
         }
         else
@@ -87,6 +86,7 @@ public class MatchGameManager : MonoBehaviour
             StartCoroutine(HandleWrongAnswer());
         }
     }
+
 
     IEnumerator HandleCorrectAnswer(int slotIndex)
     {
@@ -139,4 +139,14 @@ public class MatchGameManager : MonoBehaviour
             Debug.LogWarning("Result image index out of range: " + index);
         }
     }
+
+    IEnumerator HandleFinalCorrectAnswer()
+    {
+        wordText.text = "CORRECT!";
+        SetResultImage(5); // keep final result image
+
+        yield return new WaitForSeconds(1f);
+        ShowNewQuestion();
+    }
+
 }
