@@ -1,11 +1,30 @@
 using UnityEngine;
 using UnityEngine.UI;
+using System.Collections;
 
 public class UIManager : MonoBehaviour
 {
+    //for generating visual comparison problem
     public Transform leftGroup;
     public Transform rightGroup;
-    public GameObject objectPrefab;
+    public GameObject applePrefab;
+
+
+    //for updating character emote
+    public Image characterImage; 
+    public Sprite[] characterEmotes; //stores the different character emotes
+
+    //for creating milestone popup window
+    public Sprite milestoneEmote; //stores the celebration emote
+    public GameObject milestonePanel;
+    public Image milestonePanelImage;
+    public Button milestoneExitButton;//button to close the popup
+
+    //for giving visual feedback
+    public Image feedbackImage;
+    public Sprite correctSprite;
+    public Sprite wrongSprite;
+
 
     public void DisplayVisualComparisonProblem(VisualComparisonProblem problem, System.Action<bool> onAnswerSelected)
     {
@@ -15,10 +34,10 @@ public class UIManager : MonoBehaviour
 
         //creates an object for each of the objects allocated to left and right group
         for (int i = 0; i < problem.leftCount; i++)
-            Instantiate(objectPrefab, leftGroup);
+            Instantiate(applePrefab, leftGroup);
 
         for (int i = 0; i < problem.rightCount; i++)
-            Instantiate(objectPrefab, rightGroup);
+            Instantiate(applePrefab, rightGroup);
 
                     // Add click listeners
         leftGroup.GetComponent<Button>().onClick.RemoveAllListeners();
@@ -37,5 +56,55 @@ public class UIManager : MonoBehaviour
     {
         foreach (Transform child in group)
             Destroy(child.gameObject);
+    }
+
+    public void UpdateCharacter(int barCount)
+    {
+        if(barCount>=0 && barCount < characterEmotes.Length)
+        {
+            characterImage.sprite= characterEmotes[barCount]; //sets the character image to the corresponding emote
+        }
+    }
+
+    public void DisplayMilestone()
+    {
+        milestonePanel.SetActive(true);
+        milestonePanelImage.sprite=milestoneEmote; //sets the pop up image to the milestone
+        milestoneExitButton.onClick.AddListener(CloseMilestonePopup); //closes popup on on click
+    }
+
+    public void CloseMilestonePopup()
+    {
+        milestonePanel.SetActive(false);
+    }
+
+    public void DisplayFeedback(bool correct)
+    {
+        if (correct)
+        {
+            feedbackImage.sprite=correctSprite;
+            StartCoroutine(ShowImageTemporarily(feedbackImage, 1f));
+        }
+        else if (!correct)
+        {
+            feedbackImage.sprite=wrongSprite;
+            StartCoroutine(ShowImageTemporarily(feedbackImage, 1f));
+        }
+    }
+
+    public void InitializeUI()
+    {
+        milestonePanel.SetActive(false);// set panel to false by default
+        UpdateCharacter(0);//set character image to inital emote
+        feedbackImage.gameObject.SetActive(false); //turn off feedback ui by default
+    }
+
+
+    //displays an image for set amount of time
+    private IEnumerator ShowImageTemporarily(Image image, float duration)
+    {
+        image.gameObject.SetActive(true);
+        yield return new WaitForSeconds(duration);
+        image.gameObject.SetActive(false);
     }
 }

@@ -4,9 +4,12 @@ public class GameManager : MonoBehaviour
 {
     public UIManager uiManager;
     //public FeedbackManager feedbackManager;
+    public int barCount=0; //tracks if the status of bar that goes up/down with correct/incorrect answer
+    public int maxBarCount=5;
 
     void Start()
     {
+        uiManager.InitializeUI();
         GenerateNewProblem();
     }
 
@@ -23,11 +26,34 @@ public class GameManager : MonoBehaviour
         //feedbackManager.ShowFeedback(correct);
 
         if (correct)
+        {
             Debug.Log("Correct!");
+            uiManager.DisplayFeedback(correct);
+            barCount++; 
+            if (barCount>=maxBarCount)
+            {
+                Debug.Log("Milestone Reached!");
+                uiManager.DisplayMilestone();//trigger milestone animation here
+                barCount=0; //reset the barcount
+                uiManager.UpdateCharacter(barCount);//resets back to inital emote
+            }
+            else
+            {
+              uiManager.UpdateCharacter(barCount); 
+            }
+        }
         else
+        {
             Debug.Log("Wrong!");
-
-        Invoke(nameof(GenerateNewProblem), 0.5f);
+            uiManager.DisplayFeedback(correct);
+            if (barCount > 0)
+            {
+               barCount--; 
+               uiManager.UpdateCharacter(barCount);
+            }
+        }
+        Invoke(nameof(GenerateNewProblem), 1f);
     }
+
 }
 
