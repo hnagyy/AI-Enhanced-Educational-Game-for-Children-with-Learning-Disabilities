@@ -12,6 +12,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 57961561f1cea4155a7871f46c195176, type: 3}
   m_Name: q_egg
   m_EditorClassIdentifier: Assembly-CSharp::AudioQuestion
-  id: 
-  audioClip: {fileID: 0}
-  picture: {fileID: 0}
+  id: egg
+  audioClip: {fileID: 8300000, guid: 2391211a35a6f426694385b84348828e, type: 3}
+  picture: {fileID: -5445851545866320189, guid: 59a26f0581753a14288e5702266d1e9c, type: 3}
