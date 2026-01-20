@@ -5,6 +5,13 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine.SceneManagement;
 
+[System.Serializable]
+public class AnswerLog
+{
+    public List<string> recentChoices = new List<string>();
+}
+
+
 public class MatchGameManager : MonoBehaviour
 {
     [Header("UI")]
@@ -57,6 +64,7 @@ public class MatchGameManager : MonoBehaviour
         if (index == correctButtonIndex)
         {
             Debug.Log("Correct!");
+            LogAnswer("Correct");
 
             if (currentStreak < 5)
             {
@@ -72,7 +80,7 @@ public class MatchGameManager : MonoBehaviour
         else
         {
             Debug.Log("Wrong!");
-
+            LogAnswer("Wrong");
             if (currentStreak > 0)
             {
                 currentStreak--;
@@ -148,5 +156,29 @@ public class MatchGameManager : MonoBehaviour
         yield return new WaitForSeconds(1f);
         ShowNewQuestion();
     }
+
+    private AnswerLog answerLog = new AnswerLog();
+private string saveFilePath;
+
+void Awake()
+{
+    saveFilePath = Application.persistentDataPath + "/recentChoices.json";
+}
+
+void LogAnswer(string result)
+{
+    answerLog.recentChoices.Add(result);
+
+    // Keep only last 3
+    if (answerLog.recentChoices.Count > 3)
+        answerLog.recentChoices.RemoveAt(0);
+
+    // Save to JSON
+    string json = JsonUtility.ToJson(answerLog, true);
+    System.IO.File.WriteAllText(saveFilePath, json);
+
+    Debug.Log("Saved recent choices: " + json);
+}
+
 
 }
