@@ -28,7 +28,7 @@ public class GameManager : MonoBehaviour
         if (correct)
         {
             Debug.Log("Correct!");
-            uiManager.DisplayFeedback(correct);
+            
             barCount++; 
             if (barCount>=maxBarCount)
             {
@@ -36,10 +36,13 @@ public class GameManager : MonoBehaviour
                 uiManager.DisplayMilestone();//trigger milestone animation here
                 barCount=0; //reset the barcount
                 uiManager.UpdateCharacter(barCount);//resets back to inital emote
+                uiManager.UpdateProgessBar(barCount);
             }
             else
             {
-              uiManager.UpdateCharacter(barCount); 
+                uiManager.DisplayFeedback(correct);
+                uiManager.UpdateCharacter(barCount);
+                uiManager.UpdateProgessBar(barCount); 
             }
         }
         else
@@ -50,6 +53,7 @@ public class GameManager : MonoBehaviour
             {
                barCount--; 
                uiManager.UpdateCharacter(barCount);
+               uiManager.UpdateProgessBar(barCount);
             }
         }
         Invoke(nameof(GenerateNewProblem), 1f);

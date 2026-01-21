@@ -25,6 +25,11 @@ public class UIManager : MonoBehaviour
     public Sprite correctSprite;
     public Sprite wrongSprite;
 
+    //for displaying progress bar
+    public Image[] barIcons = new Image[5];
+    public Sprite filledAxe;
+    public Sprite transparentAxe; //sprites for when bar is full/not full
+
 
     public void DisplayVisualComparisonProblem(VisualComparisonProblem problem, System.Action<bool> onAnswerSelected)
     {
@@ -97,6 +102,28 @@ public class UIManager : MonoBehaviour
         milestonePanel.SetActive(false);// set panel to false by default
         UpdateCharacter(0);//set character image to inital emote
         feedbackImage.gameObject.SetActive(false); //turn off feedback ui by default
+
+        //initialize bar to be all empty axes
+        for(int i=0; i < barIcons.Length; i++)
+        {
+            barIcons[i].sprite=transparentAxe;
+        }
+    }
+
+    public void UpdateProgessBar(int barCount)
+    {
+        int lastFillIndex=barCount-1;// barcount tells you how many correct answers, subtract one since indexing starts at 0
+        int firstEmptyIndex=barCount;//because indexing starts at 0, barcount becomes value of 1st empty axe index
+        
+        for(int i=0; i <= lastFillIndex; i++)
+        {
+            barIcons[i].sprite=filledAxe;
+        }
+
+        for(int i=firstEmptyIndex; i <= 4; i++)
+        {
+            barIcons[i].sprite=transparentAxe;
+        }
     }
 
 
@@ -106,5 +133,10 @@ public class UIManager : MonoBehaviour
         image.gameObject.SetActive(true);
         yield return new WaitForSeconds(duration);
         image.gameObject.SetActive(false);
+    }
+
+    private IEnumerator Delay(float duration)
+    {
+        yield return new WaitForSeconds(duration);
     }
 }
