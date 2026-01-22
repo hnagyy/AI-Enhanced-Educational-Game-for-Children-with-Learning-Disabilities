@@ -16,6 +16,10 @@ public class GameManager : MonoBehaviour
     //creates a visual problem and displays it to the screen
     void GenerateNewProblem()
     {
+       //update character/progress after result of previous problem
+        uiManager.UpdateCharacter(barCount);
+        uiManager.UpdateProgessBar(barCount);
+
         VisualComparisonProblem problem = new VisualComparisonProblem(1,5);
         uiManager.DisplayVisualComparisonProblem(problem, OnAnswerSelected);
     }
@@ -41,8 +45,8 @@ public class GameManager : MonoBehaviour
             else
             {
                 uiManager.DisplayFeedback(correct);
-                uiManager.UpdateCharacter(barCount);
-                uiManager.UpdateProgessBar(barCount); 
+                //uiManager.UpdateCharacter(barCount);
+               // uiManager.UpdateProgessBar(barCount); 
             }
         }
         else
@@ -52,8 +56,8 @@ public class GameManager : MonoBehaviour
             if (barCount > 0)
             {
                barCount--; 
-               uiManager.UpdateCharacter(barCount);
-               uiManager.UpdateProgessBar(barCount);
+               //uiManager.UpdateCharacter(barCount);
+              // uiManager.UpdateProgessBar(barCount);
             }
         }
         Invoke(nameof(GenerateNewProblem), 1f);
