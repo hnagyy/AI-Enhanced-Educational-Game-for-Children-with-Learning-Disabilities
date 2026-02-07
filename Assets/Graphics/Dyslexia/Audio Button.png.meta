@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: 064c399f030622047b0031bd30bb8f12
+guid: 65f3c2b0fc14b2847b939b5b2fbb527c
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: -7832214784768987486
-    second: apple_0
+      213: -3927483864181058102
+    second: Audio Button_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -178,13 +178,13 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: apple_0
+      name: Audio Button_0
       rect:
         serializedVersion: 2
-        x: 0
-        y: 0
-        width: 210
-        height: 190
+        x: 183
+        y: 88
+        width: 659
+        height: 753
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -193,8 +193,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 2ae284d66226e4390800000000000000
-      internalID: -7832214784768987486
+      spriteID: ac5d866fb36ce79c0800000000000000
+      internalID: -3927483864181058102
       vertices: []
       indices: 
       edges: []
@@ -213,7 +213,7 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      apple_0: -7832214784768987486
+      Audio Button_0: -3927483864181058102
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 

@@ -269,7 +269,7 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 284962219}
   m_CullTransparentMesh: 1
---- !u!1 &301334727
+--- !u!1 &440679080
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -277,61 +277,61 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 301334730}
-  - component: {fileID: 301334729}
-  - component: {fileID: 301334728}
+  - component: {fileID: 440679082}
+  - component: {fileID: 440679081}
   m_Layer: 0
-  m_Name: EventSystem
+  m_Name: ImageChoiceManager
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &301334728
+--- !u!114 &440679081
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 301334727}
+  m_GameObject: {fileID: 440679080}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4f231c4fb786f3946a6b90b886c48677, type: 3}
+  m_Script: {fileID: 11500000, guid: 03761eb200d26fd4880c5be62f5761b4, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.EventSystems.StandaloneInputModule
-  m_SendPointerHoverToParent: 1
-  m_HorizontalAxis: Horizontal
-  m_VerticalAxis: Vertical
-  m_SubmitButton: Submit
-  m_CancelButton: Cancel
-  m_InputActionsPerSecond: 10
-  m_RepeatDelay: 0.5
-  m_ForceModuleActive: 0
---- !u!114 &301334729
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 301334727}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 76c392e42b5098c458856cdf6ecaaaa1, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.EventSystems.EventSystem
-  m_FirstSelected: {fileID: 0}
-  m_sendNavigationEvents: 1
-  m_DragThreshold: 10
---- !u!4 &301334730
+  m_EditorClassIdentifier: Assembly-CSharp::ImageChoiceManager
+  wordText: {fileID: 873502958}
+  imageButtons:
+  - {fileID: 920363603}
+  - {fileID: 1762844622}
+  - {fileID: 1048929909}
+  questions:
+  - {fileID: 11400000, guid: dee0abf676c0a9c4cabf9c9fc83389ce, type: 2}
+  - {fileID: 11400000, guid: 457947fee5417574d890d2ad2df5de2c, type: 2}
+  - {fileID: 11400000, guid: 2923c2016e178b04998899ee98d8c394, type: 2}
+  - {fileID: 11400000, guid: 2ea3e883859aba04eb5ff7480559a167, type: 2}
+  - {fileID: 11400000, guid: a82a047b1890f7f43929b68df78f4b81, type: 2}
+  - {fileID: 11400000, guid: 66bb729f63d77c84e9213c08f417ed1b, type: 2}
+  - {fileID: 11400000, guid: 28a6c62546d1b284ea2cdff11b5dde73, type: 2}
+  - {fileID: 11400000, guid: ccf3febe9cd573f45af3db7400f360ef, type: 2}
+  - {fileID: 11400000, guid: a59ad4e7334370346be0edf999489e2d, type: 2}
+  - {fileID: 11400000, guid: e0e9b9a3129eda94aa2ac0005ef32d6b, type: 2}
+  - {fileID: 11400000, guid: a7eec02ebbea6fc48bf404c9009a384a, type: 2}
+  - {fileID: 11400000, guid: 87dc17abd37e51841970f013a2ae688b, type: 2}
+  - {fileID: 11400000, guid: 93023be7f765845488b7ac7058e16eaf, type: 2}
+  - {fileID: 11400000, guid: 5e7b995e8ba819241b82add0c061dcda, type: 2}
+  - {fileID: 11400000, guid: c9d0f75ff59b06e46914fc0bef862670, type: 2}
+  - {fileID: 11400000, guid: 6b36a51370967a645891154793f5c8ad, type: 2}
+  - {fileID: 11400000, guid: c003dc95d5900204ea9efed40e37eafc, type: 2}
+  gameManager: {fileID: 1658835291}
+--- !u!4 &440679082
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 301334727}
+  m_GameObject: {fileID: 440679080}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 208.35199, y: 176.29893, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -526,7 +526,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Cat
+  m_text: Word
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 5302535af1044152a457ed104f1f4b91, type: 2}
   m_sharedMaterial: {fileID: 2164040, guid: 5302535af1044152a457ed104f1f4b91, type: 2}
@@ -817,8 +817,8 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 1658835291}
-        m_TargetAssemblyTypeName: MatchGameManager, Assembly-CSharp
+      - m_Target: {fileID: 440679081}
+        m_TargetAssemblyTypeName: ImageChoiceManager, Assembly-CSharp
         m_MethodName: OnImageClicked
         m_Mode: 3
         m_Arguments:
@@ -967,8 +967,8 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 1658835291}
-        m_TargetAssemblyTypeName: MatchGameManager, Assembly-CSharp
+      - m_Target: {fileID: 440679081}
+        m_TargetAssemblyTypeName: ImageChoiceManager, Assembly-CSharp
         m_MethodName: OnImageClicked
         m_Mode: 3
         m_Arguments:
@@ -1712,34 +1712,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c408f7b6a4dbb51479925777e81bf8b9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MatchGameManager
-  wordText: {fileID: 873502958}
-  imageButtons:
-  - {fileID: 920363603}
-  - {fileID: 1762844622}
-  - {fileID: 1048929909}
-  wordImageDataList:
-  - {fileID: 11400000, guid: dee0abf676c0a9c4cabf9c9fc83389ce, type: 2}
-  - {fileID: 11400000, guid: 457947fee5417574d890d2ad2df5de2c, type: 2}
-  - {fileID: 11400000, guid: 2923c2016e178b04998899ee98d8c394, type: 2}
-  - {fileID: 11400000, guid: 2ea3e883859aba04eb5ff7480559a167, type: 2}
-  - {fileID: 11400000, guid: a82a047b1890f7f43929b68df78f4b81, type: 2}
-  - {fileID: 11400000, guid: 5e7b995e8ba819241b82add0c061dcda, type: 2}
-  - {fileID: 11400000, guid: 66bb729f63d77c84e9213c08f417ed1b, type: 2}
-  - {fileID: 11400000, guid: 28a6c62546d1b284ea2cdff11b5dde73, type: 2}
-  - {fileID: 11400000, guid: ccf3febe9cd573f45af3db7400f360ef, type: 2}
-  - {fileID: 11400000, guid: a59ad4e7334370346be0edf999489e2d, type: 2}
-  - {fileID: 11400000, guid: e0e9b9a3129eda94aa2ac0005ef32d6b, type: 2}
-  - {fileID: 11400000, guid: a7eec02ebbea6fc48bf404c9009a384a, type: 2}
-  - {fileID: 11400000, guid: 87dc17abd37e51841970f013a2ae688b, type: 2}
-  - {fileID: 11400000, guid: 93023be7f765845488b7ac7058e16eaf, type: 2}
-  - {fileID: 11400000, guid: c9d0f75ff59b06e46914fc0bef862670, type: 2}
-  - {fileID: 11400000, guid: 6b36a51370967a645891154793f5c8ad, type: 2}
-  - {fileID: 11400000, guid: c003dc95d5900204ea9efed40e37eafc, type: 2}
-  - {fileID: 11400000, guid: fdc28721293d7ab4cbab22d1f48c3f00, type: 2}
   flyingStar: {fileID: 208752465}
   starStartPosition: {x: -900, y: 250}
   starMoveDuration: 1
-  starTargetPositions:
+  starTargets:
   - {fileID: 1265622387}
   - {fileID: 1965001891}
   - {fileID: 284962220}
@@ -1873,8 +1849,8 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 1658835291}
-        m_TargetAssemblyTypeName: MatchGameManager, Assembly-CSharp
+      - m_Target: {fileID: 440679081}
+        m_TargetAssemblyTypeName: ImageChoiceManager, Assembly-CSharp
         m_MethodName: OnImageClicked
         m_Mode: 3
         m_Arguments:
@@ -1885,6 +1861,74 @@ MonoBehaviour:
           m_StringArgument: 
           m_BoolArgument: 0
         m_CallState: 2
+--- !u!1 &1821024255
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1821024258}
+  - component: {fileID: 1821024257}
+  - component: {fileID: 1821024256}
+  m_Layer: 0
+  m_Name: EventSystem
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1821024256
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1821024255}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4f231c4fb786f3946a6b90b886c48677, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.EventSystems.StandaloneInputModule
+  m_SendPointerHoverToParent: 1
+  m_HorizontalAxis: Horizontal
+  m_VerticalAxis: Vertical
+  m_SubmitButton: Submit
+  m_CancelButton: Cancel
+  m_InputActionsPerSecond: 10
+  m_RepeatDelay: 0.5
+  m_ForceModuleActive: 0
+--- !u!114 &1821024257
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1821024255}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 76c392e42b5098c458856cdf6ecaaaa1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.EventSystems.EventSystem
+  m_FirstSelected: {fileID: 0}
+  m_sendNavigationEvents: 1
+  m_DragThreshold: 10
+--- !u!4 &1821024258
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1821024255}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1880400640
 GameObject:
   m_ObjectHideFlags: 0
@@ -2262,6 +2306,7 @@ SceneRoots:
   m_Roots:
   - {fileID: 879378484}
   - {fileID: 2001847082}
-  - {fileID: 301334730}
   - {fileID: 1880400642}
   - {fileID: 1658835290}
+  - {fileID: 440679082}
+  - {fileID: 1821024258}
