@@ -1,142 +1,135 @@
 using UnityEngine;
 using UnityEngine.UI;
-using TMPro;
 using System.Collections;
 using System.Collections.Generic;
-using UnityEngine.SceneManagement;
-
-[System.Serializable]
-public class AnswerLog
-{
-    public List<string> recentChoices = new List<string>();
-}
-
 
 public class MatchGameManager : MonoBehaviour
 {
-    [Header("UI")]
-    public TextMeshProUGUI wordText;
-    public Button[] imageButtons;
-    public List<WordImageData> wordImageDataList;
-
-    [Header("Stars")]
-    public RectTransform flyingStar; // animated star
+    [Header("Flying Star")]
+    public RectTransform flyingStar;
     public Vector2 starStartPosition = new Vector2(-900, 250);
     public float starMoveDuration = 1f;
-    public List<RectTransform> starTargetPositions; // 5 star slots
+
+    [Header("Star Slots (5)")]
+    public List<RectTransform> starTargets; // size = 5
+
+    [Header("Owl / Result Images")]
+    public Image resultImage;
+    public List<Sprite> resultSprites; // size = 6 (0–5)
+
     private int currentStreak = 0;
-
-    [Header("Result Images")]
-    public Image resultImage; // always visible
-    public List<Sprite> resultSprites; // size = 6 (index 0 to 5)
-
-    private int correctButtonIndex;
+    private bool isBusy = false;
 
     void Start()
     {
-        flyingStar.anchoredPosition = starStartPosition;
-        flyingStar.gameObject.SetActive(false);
+        if (flyingStar != null)
+        {
+            flyingStar.gameObject.SetActive(false);
+            flyingStar.anchoredPosition = starStartPosition;
+        }
 
+        currentStreak = 0;
         SetResultImage(0);
-        ShowNewQuestion();
     }
 
-    void ShowNewQuestion()
+    public void HandleCorrect(System.Action onFinished)
     {
-        var data = wordImageDataList[Random.Range(0, wordImageDataList.Count)];
-        wordText.text = data.word;
+        if (isBusy) return;
+        StartCoroutine(CorrectFlow(onFinished));
+    }
 
-        correctButtonIndex = Random.Range(0, 3);
-        for (int i = 0; i < 3; i++)
+    public void HandleWrong(System.Action onFinished)
+    {
+        if (isBusy) return;
+        StartCoroutine(WrongFlow(onFinished));
+    }
+
+    IEnumerator CorrectFlow(System.Action onFinished)
+    {
+        isBusy = true;
+
+        yield return new WaitForSeconds(0.4f);
+
+        if (currentStreak < starTargets.Count)
         {
-            if (i == correctButtonIndex)
-                imageButtons[i].image.sprite = data.correctImage;
-            else
-            {
-                int wrongIndex = i < correctButtonIndex ? i : i - 1;
-                imageButtons[i].image.sprite = data.wrongImages[wrongIndex];
-            }
+            yield return AnimateStarToSlot(currentStreak);
+            currentStreak++;
         }
+
+        SetResultImage(currentStreak);
+
+        yield return new WaitForSeconds(0.3f);
+
+        isBusy = false;
+        onFinished?.Invoke();
     }
 
-    public void OnImageClicked(int index)
+    IEnumerator WrongFlow(System.Action onFinished)
     {
-        if (index == correctButtonIndex)
-        {
-            Debug.Log("Correct!");
-            LogAnswer("Correct");
+        isBusy = true;
 
-            if (currentStreak < 5)
-            {
-                currentStreak++;
-                StartCoroutine(HandleCorrectAnswer(currentStreak - 1));
-            }
-            else
-            {
-                // Already at max stars: still show feedback, then next question
-                StartCoroutine(HandleFinalCorrectAnswer());
-            }
-        }
-        else
-        {
-            Debug.Log("Wrong!");
-            LogAnswer("Wrong");
-            if (currentStreak > 0)
-            {
-                currentStreak--;
-                SetResultImage(currentStreak);
-            }
-            else
-            {
-                SetResultImage(0);
-            }
+        yield return new WaitForSeconds(0.8f);
 
-            StartCoroutine(HandleWrongAnswer());
-        }
-    }
+        if (currentStreak > 0)
+            currentStreak--;
 
+        SetResultImage(currentStreak);
 
-    IEnumerator HandleCorrectAnswer(int slotIndex)
-    {
-        wordText.text = "CORRECT!";
-        yield return new WaitForSeconds(0.5f);
-
-        yield return StartCoroutine(AnimateStarToSlot(slotIndex));
-
-        yield return new WaitForSeconds(0.5f);
-        ShowNewQuestion();
-    }
-
-    IEnumerator HandleWrongAnswer()
-    {
-        wordText.text = "Try Again...";
-        yield return new WaitForSeconds(1f);
-        ShowNewQuestion();
+        isBusy = false;
+        onFinished?.Invoke();
     }
 
     IEnumerator AnimateStarToSlot(int slotIndex)
     {
-        flyingStar.anchoredPosition = starStartPosition;
+        if (flyingStar == null)
+        {
+            Debug.LogError("MatchGameManager: flyingStar is not assigned.");
+            yield break;
+        }
+
+        if (slotIndex < 0 || slotIndex >= starTargets.Count || starTargets[slotIndex] == null)
+        {
+            Debug.LogError("MatchGameManager: starTargets missing or slotIndex out of range: " + slotIndex);
+            yield break;
+        }
+
+        RectTransform starParent = flyingStar.parent as RectTransform;
+        if (starParent == null)
+        {
+            Debug.LogError("MatchGameManager: flyingStar parent is not a RectTransform.");
+            yield break;
+        }
+
+        // Convert target world position -> local anchored position in flyingStar's parent space
+        Vector2 targetLocalPos;
+        Vector2 screenPos = RectTransformUtility.WorldToScreenPoint(null, starTargets[slotIndex].position);
+        RectTransformUtility.ScreenPointToLocalPointInRectangle(starParent, screenPos, null, out targetLocalPos);
+
         flyingStar.gameObject.SetActive(true);
+        flyingStar.anchoredPosition = starStartPosition;
 
-        Vector2 endPos = starTargetPositions[slotIndex].anchoredPosition;
+        Vector2 startLocal = starStartPosition;
+        Vector2 endLocal = targetLocalPos;
+
         float t = 0f;
-
         while (t < 1f)
         {
-            t += Time.deltaTime / starMoveDuration;
-            flyingStar.anchoredPosition = Vector2.Lerp(starStartPosition, endPos, t);
+            t += Time.deltaTime / Mathf.Max(0.0001f, starMoveDuration);
+            flyingStar.anchoredPosition = Vector2.Lerp(startLocal, endLocal, t);
             yield return null;
         }
 
-        flyingStar.anchoredPosition = endPos;
-        flyingStar.gameObject.SetActive(false);
+        // Snap exactly to end
+        flyingStar.anchoredPosition = endLocal;
 
-        SetResultImage(currentStreak);
+        // Hide flying star (your “slot stars” are usually separate images)
+        flyingStar.gameObject.SetActive(false);
     }
 
     void SetResultImage(int index)
     {
+        if (resultImage == null) return;
+
         if (index >= 0 && index < resultSprites.Count)
         {
             resultImage.sprite = resultSprites[index];
@@ -144,41 +137,7 @@ public class MatchGameManager : MonoBehaviour
         }
         else
         {
-            Debug.LogWarning("Result image index out of range: " + index);
+            Debug.LogWarning("MatchGameManager: resultSprites index out of range: " + index);
         }
     }
-
-    IEnumerator HandleFinalCorrectAnswer()
-    {
-        wordText.text = "CORRECT!";
-        SetResultImage(5); // keep final result image
-
-        yield return new WaitForSeconds(1f);
-        ShowNewQuestion();
-    }
-
-    private AnswerLog answerLog = new AnswerLog();
-private string saveFilePath;
-
-void Awake()
-{
-    saveFilePath = Application.persistentDataPath + "/recentChoices.json";
-}
-
-void LogAnswer(string result)
-{
-    answerLog.recentChoices.Add(result);
-
-    // Keep only last 3
-    if (answerLog.recentChoices.Count > 3)
-        answerLog.recentChoices.RemoveAt(0);
-
-    // Save to JSON
-    string json = JsonUtility.ToJson(answerLog, true);
-    System.IO.File.WriteAllText(saveFilePath, json);
-
-    Debug.Log("Saved recent choices: " + json);
-}
-
-
 }
