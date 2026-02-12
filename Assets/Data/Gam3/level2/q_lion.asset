@@ -9,9 +9,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 39e4c99ecc525425f97f64651de94c07, type: 3}
+  m_Script: {fileID: 11500000, guid: 57961561f1cea4155a7871f46c195176, type: 3}
   m_Name: q_lion
   m_EditorClassIdentifier: Assembly-CSharp::AudioQ2
-  id: 
-  audioClip: {fileID: 0}
+  id: lion
+  audioClip: {fileID: 8300000, guid: d025b4c0cac354394a4d0e98b92ee8d6, type: 3}
   picture: {fileID: 0}
