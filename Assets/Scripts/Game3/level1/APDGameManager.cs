@@ -3,9 +3,16 @@ using UnityEngine;
 using UnityEngine.UI;
 using System;
 using System.IO;
+// using UnityEngine.SceneManagement; // uncomment later when you actually want to load next level
 
 public class APDGameManager : MonoBehaviour
 {
+    // ===========================
+    // ADDED: Game-ended event hook for RL (NO RL logic here)
+    // WHY: You said you don't want RL inside the GameManager; this lets an external RLRunner listen.
+    // ===========================
+    public static event Action<string, int> OnGameEnded; // (jsonPath, currentLevel)
+
     [Header("Question Pool")]
     public AudioQuestion[] questions;
     public int choicesCount = 3;
@@ -20,21 +27,48 @@ public class APDGameManager : MonoBehaviour
     public Button slowButton;
     public Text feedbackText;
 
-    [Header("Popup")]
+    [Header("Popups")]
     public GameObject correctPopup;
     public Button nextButton;
 
-    [Header("Incorrect Popup")]
     public GameObject incorrectPopup;
     public Text statsText;
     public Button retryButton;
 
+    [Header("End Popup")]
+    public GameObject endPopup;
+    public Text endText;
+    public Button nextGameButton;      // assign in Inspector
+    public Button nextLevelButton;     // assign in Inspector
+
+    [Header("RL Gate (Next Level)")]
+    public bool rlAllowsNextLevel = false;     // you will set later
+    public string nextLevelSceneName = "Level2"; // optional for later
+    public int levelNumber = 1; // set 1 in level 1 scene, 2 in level 2 scene, etc.
+
+    [Header("Game Length")]
+    public int firstGameQuestions = 20;   // Level 1 first game
+    public int nextGamesQuestions = 10;   // Game 2, Game 3, ...
+[Header("RL Decision UI")]
+public Text decisionText;  // ADDED: shows "Repeat Level" or "Next Level"
+
+    private bool gameEnded = false;
+
     private AudioQuestion current;
     private List<AudioQuestion> currentChoices = new();
 
-    // ---- Session Summary Analytics ----
+    // --- No repeats per game ---
+    private List<AudioQuestion> gameQuestionPool = new();
+    private int poolIndex = 0;
+
+    // --- Game counters ---
+    private int currentGameNumber = 1;
+    private int currentGameQuestions;
+    private int completedRoundsInGame = 0; // counts ONLY completed rounds (correct answers)
+
+    // ---- Session Summary Analytics (optional / keep) ----
     private float totalTimeLevel1 = 0f;
-    private int gamesPlayedLevel1 = 0;
+    private int gamesPlayedLevel1 = 0;   // NOTE: this counts attempts in your current logic
     private int winsLevel1 = 0;
     private int lossesLevel1 = 0;
     private int audioButtonPresses = 0;
@@ -46,11 +80,11 @@ public class APDGameManager : MonoBehaviour
         public int roundNumber;
         public float timeSeconds;
 
-        public int mistakes;           // NEW: wrong clicks this round
-        public int normalAudioClicks;  // NEW: normal button presses this round
-        public int slowAudioClicks;    // NEW: slow button presses this round
+        public int mistakes;
+        public int normalAudioClicks;
+        public int slowAudioClicks;
 
-        public bool winThisRound;      // true if mistakes == 0
+        public bool winThisRound;
     }
 
     [System.Serializable]
@@ -59,7 +93,6 @@ public class APDGameManager : MonoBehaviour
         public List<RoundRecord> rounds;
     }
 
-    // not readonly so we can load from file
     private List<RoundRecord> roundRecords = new List<RoundRecord>();
     private int roundNumber = 0;
 
@@ -67,28 +100,115 @@ public class APDGameManager : MonoBehaviour
     private float attemptStartTime;
     private float roundTotalTime;
 
-    private int roundMistakes;        // NEW
-    private int roundNormalClicks;    // NEW
-    private int roundSlowClicks;      // NEW
+    private int roundMistakes;
+    private int roundNormalClicks;
+    private int roundSlowClicks;
+
+    // ===========================
+    // 10-round block queue JSON (previous + current)
+    // ===========================
+    private const int BLOCK_SIZE = 10;
+
+    private int completedRoundsForBlocks = 0; // counts completed rounds since app start (resets if you reset)
+    private int globalBlockIndex = 0;
+    private string blocksQueuePath;
+
+    [System.Serializable]
+    private class BlockAvg
+    {
+        public int index;   // 1,2,3,...
+        public int level;
+        public float avgMistakes;
+        public float avgAudioClicks; // normal + slow
+        public float avgHints;       // slow only
+    }
+
+    [System.Serializable]
+    private class BlocksQueueWrapper
+    {
+        public BlockAvg previous;
+        public BlockAvg current;
+    }
+
+    private BlocksQueueWrapper blocksQueue = new BlocksQueueWrapper();
 
     void Start()
     {
-        LoadRoundsFromFile();
+        // Paths
+        blocksQueuePath = Path.Combine(Application.persistentDataPath, "level_blocks_queue.json");
+
+        // Load queue if exists (so index continues)
+        LoadBlocksQueueFromFile();
+
+        // Buttons
 
         if (playButton) playButton.onClick.AddListener(PlayNormal);
         if (slowButton) slowButton.onClick.AddListener(PlaySlow);
 
-        if (correctPopup) correctPopup.SetActive(false);
         if (nextButton) nextButton.onClick.AddListener(OnNextPressed);
-
-        if (incorrectPopup) incorrectPopup.SetActive(false);
         if (retryButton) retryButton.onClick.AddListener(OnRetryPressed);
 
+        if (nextGameButton) nextGameButton.onClick.AddListener(StartNextGame);
+        if (nextLevelButton) nextLevelButton.onClick.AddListener(GoToNextLevel);
+
+        // Initial popup states
+        if (correctPopup) correctPopup.SetActive(false);
+        if (incorrectPopup) incorrectPopup.SetActive(false);
+        if (endPopup) endPopup.SetActive(false);
+
+        // Game 1 length
+        currentGameQuestions = firstGameQuestions;
+        completedRoundsInGame = 0;
+        gameEnded = false;
+
+        // Build a fresh non-repeating pool for this game
+        BuildNewGamePool();
+
         Debug.Log("Save path: " + Application.persistentDataPath);
+        Debug.Log("Queue JSON path: " + blocksQueuePath);
 
         PrepareNewRound();
     }
 
+    // -------------------------
+    // No-repeat pool per game
+    // -------------------------
+    void BuildNewGamePool()
+    {
+        gameQuestionPool.Clear();
+        poolIndex = 0;
+
+        if (questions == null || questions.Length == 0) return;
+
+        // Copy all questions
+        for (int i = 0; i < questions.Length; i++)
+            gameQuestionPool.Add(questions[i]);
+
+        // Shuffle (Fisher-Yates)
+        for (int i = 0; i < gameQuestionPool.Count; i++)
+        {
+            int j = UnityEngine.Random.Range(i, gameQuestionPool.Count);
+            (gameQuestionPool[i], gameQuestionPool[j]) = (gameQuestionPool[j], gameQuestionPool[i]);
+        }
+    }
+
+    AudioQuestion GetNextQuestionNoRepeat()
+    {
+        if (gameQuestionPool.Count == 0) return null;
+
+        // If game asks for more questions than available, we will reshuffle and continue.
+        // (This avoids crashes; but ideally have enough questions >= currentGameQuestions)
+        if (poolIndex >= gameQuestionPool.Count)
+        {
+            BuildNewGamePool();
+        }
+
+        return gameQuestionPool[poolIndex++];
+    }
+
+    // -------------------------
+    // Round flow
+    // -------------------------
     void OnNextPressed()
     {
         if (correctPopup) correctPopup.SetActive(false);
@@ -98,23 +218,29 @@ public class APDGameManager : MonoBehaviour
 
     void PrepareNewRound()
     {
-        // start a NEW round (continues from last saved roundNumber)
+        if (gameEnded) return;
+
+        // Stop when we finish this game's questions (completed rounds only)
+        if (completedRoundsInGame >= currentGameQuestions)
+        {
+            EndGame();
+            return;
+        }
+
         roundNumber++;
         attemptStartTime = Time.time;
 
         roundTotalTime = 0f;
-
-        // reset per-round counters
         roundMistakes = 0;
         roundNormalClicks = 0;
         roundSlowClicks = 0;
 
         if (feedbackText) feedbackText.text = "";
 
-        if (questions == null || questions.Length == 0) return;
+        current = GetNextQuestionNoRepeat();
+        if (current == null) return;
 
-        current = questions[UnityEngine.Random.Range(0, questions.Length)];
-
+        // Build choices (current + random others)
         currentChoices.Clear();
         currentChoices.Add(current);
 
@@ -125,6 +251,7 @@ public class APDGameManager : MonoBehaviour
                 currentChoices.Add(candidate);
         }
 
+        // Shuffle choices
         for (int i = 0; i < currentChoices.Count; i++)
         {
             int j = UnityEngine.Random.Range(i, currentChoices.Count);
@@ -139,61 +266,77 @@ public class APDGameManager : MonoBehaviour
         bool correct = (chosen == current);
 
         float attemptDuration = Time.time - attemptStartTime;
-
-        // per-round totals
         roundTotalTime += attemptDuration;
 
-        // session totals (still "per attempt" like you had)
+        // keeps your old "per attempt" totals
         totalTimeLevel1 += attemptDuration;
         gamesPlayedLevel1++;
 
         if (correct)
         {
             winsLevel1++;
+            completedRoundsInGame++; // ✅ this is what ends the game
 
             roundRecords.Add(new RoundRecord
             {
                 roundNumber = roundNumber,
                 timeSeconds = roundTotalTime,
-
                 mistakes = roundMistakes,
                 normalAudioClicks = roundNormalClicks,
                 slowAudioClicks = roundSlowClicks,
-
                 winThisRound = (roundMistakes == 0)
             });
 
+            // ✅ Queue JSON update every 10 completed rounds
+            completedRoundsForBlocks++;
+            if (completedRoundsForBlocks % BLOCK_SIZE == 0)
+            {
+                globalBlockIndex++;
+                BlockAvg block = ComputeLast10BlockAvg(globalBlockIndex, levelNumber);
+                PushNewBlock(block);
+            }
+
             UpdateStatsUI();
+
             if (incorrectPopup) incorrectPopup.SetActive(false);
+
+            // If game ends now -> show end popup (not correct popup)
+            if (completedRoundsInGame >= currentGameQuestions)
+            {
+                EndGame();
+                return;
+            }
+
             if (correctPopup) correctPopup.SetActive(true);
         }
         else
         {
             lossesLevel1++;
-
-            // NEW: mistake count per round
             roundMistakes++;
 
             UpdateStatsUI();
             if (correctPopup) correctPopup.SetActive(false);
             if (incorrectPopup) incorrectPopup.SetActive(true);
 
-            // start timing next attempt in the SAME round
+            // next attempt in same round
             attemptStartTime = Time.time;
         }
     }
 
+    // -------------------------
+    // Audio clicks tracking
+    // -------------------------
     void PlayNormal()
     {
         audioButtonPresses++;
-        roundNormalClicks++; // NEW
+        roundNormalClicks++;
         Play(current ? current.audioClip : null, 1f);
     }
 
     void PlaySlow()
     {
         audioButtonPresses++;
-        roundSlowClicks++;   // NEW
+        roundSlowClicks++; // hints
         Play(current ? current.audioClip : null, slowPitch);
     }
 
@@ -207,94 +350,148 @@ public class APDGameManager : MonoBehaviour
         audioSource.Play();
     }
 
-    // ---- Session Summary JSON ----
-    [System.Serializable]
-    private class SessionSummary
+    // -------------------------
+    // End / Next Game / Next Level
+    // -------------------------
+    void EndGame()
     {
-        public float avgTimePerGame;
-        public int winsLevel1;
-        public int lossesLevel1;
-        public int audioButtonPresses;
-    }
+        gameEnded = true;
 
-    public string BuildSummaryJson()
-    {
-        float avgTime = 0f;
-        if (gamesPlayedLevel1 > 0)
-            avgTime = totalTimeLevel1 / gamesPlayedLevel1;
+        // Disable gameplay UI
+        if (playButton) playButton.interactable = false;
+        if (slowButton) slowButton.interactable = false;
 
-        SessionSummary summary = new SessionSummary
+        if (answerButtons != null)
+            foreach (var b in answerButtons)
+                if (b != null) b.gameObject.SetActive(false);
+
+        if (correctPopup) correctPopup.SetActive(false);
+        if (incorrectPopup) incorrectPopup.SetActive(false);
+
+        // Show end popup
+        if (endPopup) endPopup.SetActive(true);
+
+        // ===========================
+        // ADDED: lock Next Level until RL answers
+        // WHY: RL may allow/deny next level, so we default to "locked" at end-game.
+        // ===========================
+        rlAllowsNextLevel = false; // ADDED: reset lock at game end
+        if (nextLevelButton) nextLevelButton.interactable = false; // ADDED: locked until RL result
+        if (nextGameButton) nextGameButton.interactable = true;    // keep replay/next-game available
+
+        if (endText)
         {
-            avgTimePerGame = avgTime,
-            winsLevel1 = winsLevel1,
-            lossesLevel1 = lossesLevel1,
-            audioButtonPresses = audioButtonPresses
-        };
-
-        return JsonUtility.ToJson(summary, true);
-    }
-
-    public void SaveSummaryToFile()
-    {
-        string json = BuildSummaryJson();
-        string path = Path.Combine(Application.persistentDataPath, "session_summary.json");
-        File.WriteAllText(path, json);
-        Debug.Log("Saved summary to: " + path);
-    }
-
-    // ---- Per-Round JSON ----
-    public string BuildRoundsJson()
-    {
-        var wrapper = new RoundsWrapper { rounds = roundRecords };
-        return JsonUtility.ToJson(wrapper, true);
-    }
-
-    public void SaveRoundsToFile()
-    {
-        string json = BuildRoundsJson();
-        string path = Path.Combine(Application.persistentDataPath, "rounds.json");
-        File.WriteAllText(path, json);
-        Debug.Log("Saved rounds to: " + path);
-    }
-
-    void LoadRoundsFromFile()
-    {
-        string path = Path.Combine(Application.persistentDataPath, "rounds.json");
-        if (!File.Exists(path)) return;
-
-        try
-        {
-            string json = File.ReadAllText(path);
-            if (string.IsNullOrWhiteSpace(json)) return;
-
-            var wrapper = JsonUtility.FromJson<RoundsWrapper>(json);
-            if (wrapper != null && wrapper.rounds != null)
-            {
-                roundRecords = wrapper.rounds;
-
-                // Continue numbering from last saved round
-                if (roundRecords.Count > 0)
-                    roundNumber = roundRecords[roundRecords.Count - 1].roundNumber;
-            }
+            endText.text =
+                $"Game {currentGameNumber} finished!\n" +
+                $"Completed: {completedRoundsInGame}/{currentGameQuestions}\n" +
+                $"Wins: {winsLevel1}\nLosses: {lossesLevel1}\n" +
+                $"Audio clicks: {audioButtonPresses}\n\n" +
+                "Waiting for RL recommendation..."; // ADDED: show status
         }
-        catch (Exception e)
+
+        // ===========================
+        // ADDED: trigger RL (external listener reads JSON + returns recommendation)
+        // WHY: This is the ONLY RL interaction from GameManager (no RL logic here).
+        // ===========================
+        OnGameEnded?.Invoke(blocksQueuePath, levelNumber);
+
+        Debug.Log($"Game {currentGameNumber} ended.");
+    }
+
+    // ===========================
+    // ADDED: called by RLRunner after it reads JSON and decides next level
+    // WHY: This is how RL "sends back" the result to the UI.
+    // ===========================
+    public void ApplyRLResult(int recommendedLevel, bool allowNextLevel, string reason)
+{
+    // Always allow replay
+    if (nextGameButton != null)
+        nextGameButton.gameObject.SetActive(true);
+
+    if (allowNextLevel)
+    {
+        // Show next level button
+        if (nextLevelButton != null)
+            nextLevelButton.gameObject.SetActive(true);
+
+        if (decisionText != null)
+            decisionText.text = "Next Level Unlocked!";
+    }
+    else
+    {
+        // Hide next level button
+        if (nextLevelButton != null)
+            nextLevelButton.gameObject.SetActive(false);
+
+        if (decisionText != null)
+            decisionText.text = "Repeat Level";
+    }
+
+    // Optional: show RL debug info
+    if (endText != null)
+    {
+        endText.text =
+            $"RL Decision: Level {recommendedLevel}\n" +
+            $"Details: {reason}";
+    }
+}
+
+
+    void StartNextGame()
+    {
+        // Hide end popup
+        if (endPopup) endPopup.SetActive(false);
+
+        // Move to next game (Game 2, Game 3, ...) => 10 questions
+        currentGameNumber++;
+        currentGameQuestions = nextGamesQuestions;
+
+        // Reset per-game counters
+        completedRoundsInGame = 0;
+        roundNumber = 0;
+        roundRecords.Clear();
+
+        totalTimeLevel1 = 0f;
+        gamesPlayedLevel1 = 0;
+        winsLevel1 = 0;
+        lossesLevel1 = 0;
+        audioButtonPresses = 0;
+
+        // Re-enable gameplay UI
+        gameEnded = false;
+
+        if (playButton) playButton.interactable = true;
+        if (slowButton) slowButton.interactable = true;
+
+        if (answerButtons != null)
+            foreach (var b in answerButtons)
+                if (b != null) b.gameObject.SetActive(true);
+
+        if (correctPopup) correctPopup.SetActive(false);
+        if (incorrectPopup) incorrectPopup.SetActive(false);
+
+        // ✅ New non-repeating pool for this game
+        BuildNewGamePool();
+
+        PrepareNewRound();
+    }
+
+    void GoToNextLevel()
+    {
+        if (!rlAllowsNextLevel)
         {
-            Debug.LogWarning("Failed to load rounds.json: " + e.Message);
+            Debug.Log("Next Level locked: RL has not allowed it yet.");
+            return;
         }
+
+        // Later when you're ready:
+        // SceneManager.LoadScene(nextLevelSceneName);
+        Debug.Log("RL allowed next level, but scene load is not enabled yet.");
     }
 
-    private void OnApplicationQuit()
-    {
-        SaveSummaryToFile();
-        SaveRoundsToFile();
-    }
-
-    private void OnDisable()
-    {
-        SaveSummaryToFile();
-        SaveRoundsToFile();
-    }
-
+    // -------------------------
+    // UI helpers
+    // -------------------------
     void UpdateStatsUI()
     {
         if (statsText != null)
@@ -321,29 +518,81 @@ public class APDGameManager : MonoBehaviour
                 answerButtons[i].Setup(currentChoices[i], this);
         }
     }
-    public void ResetAnalytics()
-{
-    // clear in-memory data
-    roundRecords.Clear();
-    roundNumber = 0;
 
-    totalTimeLevel1 = 0f;
-    gamesPlayedLevel1 = 0;
-    winsLevel1 = 0;
-    lossesLevel1 = 0;
-    audioButtonPresses = 0;
+    // ===========================
+    // Queue JSON logic (previous/current blocks)
+    // ===========================
+    void LoadBlocksQueueFromFile()
+    {
+        if (!File.Exists(blocksQueuePath)) return;
 
-    // delete files
-    string roundsPath = Path.Combine(Application.persistentDataPath, "rounds.json");
-    string summaryPath = Path.Combine(Application.persistentDataPath, "session_summary.json");
+        try
+        {
+            string json = File.ReadAllText(blocksQueuePath);
+            if (string.IsNullOrWhiteSpace(json)) return;
 
-    if (File.Exists(roundsPath))
-        File.Delete(roundsPath);
+            var loaded = JsonUtility.FromJson<BlocksQueueWrapper>(json);
+            if (loaded != null)
+            {
+                blocksQueue = loaded;
 
-    if (File.Exists(summaryPath))
-        File.Delete(summaryPath);
+                if (blocksQueue.current != null)
+                    globalBlockIndex = blocksQueue.current.index;
+                else if (blocksQueue.previous != null)
+                    globalBlockIndex = blocksQueue.previous.index;
+            }
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning("Failed to load level_blocks_queue.json: " + e.Message);
+        }
+    }
 
-    Debug.Log("Analytics reset. JSON files deleted.");
-}
+    void SaveBlocksQueueToFile()
+    {
+        try
+        {
+            string json = JsonUtility.ToJson(blocksQueue, true);
+            File.WriteAllText(blocksQueuePath, json);
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning("Failed to save level_blocks_queue.json: " + e.Message);
+        }
+    }
 
+    BlockAvg ComputeLast10BlockAvg(int index, int level)
+    {
+        int count = Mathf.Min(BLOCK_SIZE, roundRecords.Count);
+        int start = roundRecords.Count - count;
+
+        float sumMistakes = 0f;
+        float sumAudio = 0f;
+        float sumHints = 0f;
+
+        for (int i = start; i < roundRecords.Count; i++)
+        {
+            sumMistakes += roundRecords[i].mistakes;
+            sumAudio += (roundRecords[i].normalAudioClicks + roundRecords[i].slowAudioClicks);
+            sumHints += roundRecords[i].slowAudioClicks;
+        }
+
+        return new BlockAvg
+        {
+            index = index,
+            level = level,
+            avgMistakes = (count > 0) ? sumMistakes / count : 0f,
+            avgAudioClicks = (count > 0) ? sumAudio / count : 0f,
+            avgHints = (count > 0) ? sumHints / count : 0f
+        };
+    }
+
+    void PushNewBlock(BlockAvg newBlock)
+    {
+        blocksQueue.previous = blocksQueue.current;
+        blocksQueue.current = newBlock;
+        SaveBlocksQueueToFile();
+
+        Debug.Log($"Pushed block index {newBlock.index} (level {newBlock.level}).");
+    }
 }
