@@ -431,8 +431,8 @@ public Text decisionText;  // ADDED: shows "Repeat Level" or "Next Level"
     if (endText != null)
     {
         endText.text =
-            $"RL Decision: Level {recommendedLevel}\n" +
-            $"Details: {reason}";
+            $"RL Decision: Level {recommendedLevel}\n" ;
+        
     }
 }
 
