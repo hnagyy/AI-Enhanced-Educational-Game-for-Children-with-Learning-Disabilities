@@ -27,7 +27,7 @@ EditorBuildSettings:
     path: Assets/Scenes/Game1/G1_Level1/G1L1.unity
     guid: e360b42ed71317b479029951d7ed7cbe
   - enabled: 1
-    path: Assets/Scenes/Game1/G1_Level1/HowToPlay.unity
+    path: Assets/Scenes/Game1/G1_Level1/HowToPlaylvl1.unity
     guid: c4340fb24ba363646b160a44a16bc05a
   - enabled: 0
     path: Assets/Scenes/Game1/CorrectAnswer.unity
