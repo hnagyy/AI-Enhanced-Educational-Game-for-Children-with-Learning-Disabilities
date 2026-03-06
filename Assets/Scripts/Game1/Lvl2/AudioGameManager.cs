@@ -96,4 +96,15 @@ public class AudioGameManager : MonoBehaviour
         feedbackText.gameObject.SetActive(false);
         LoadQuestion();
     }
+
+    public void ReplayAudio()
+{
+    if (currentQuestion == null || currentQuestion.audioClip == null)
+    {
+        Debug.LogWarning("ReplayAudio: No current question or audio clip.");
+        return;
+    }
+
+    AudioManager.Instance.Play(currentQuestion.audioClip);
+}
 }
