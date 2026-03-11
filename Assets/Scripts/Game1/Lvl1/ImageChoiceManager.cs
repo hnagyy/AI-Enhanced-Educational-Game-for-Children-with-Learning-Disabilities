@@ -6,6 +6,7 @@ using System.Collections.Generic;
 
 public class ImageChoiceManager : MonoBehaviour
 {
+    Difficulty_game1 currentDifficulty;
     public TextMeshProUGUI wordText;
     public Button[] imageButtons;
     public List<WordImageData> questions;
@@ -16,6 +17,7 @@ public class ImageChoiceManager : MonoBehaviour
 
     void Start()
     {
+        currentDifficulty = RLManager_Game1.Instance.CurrentDifficulty;
         LoadQuestion();
     }
 

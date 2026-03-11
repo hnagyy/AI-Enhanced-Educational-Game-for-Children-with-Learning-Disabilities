@@ -5,6 +5,9 @@ using System.Collections.Generic;
 
 public class MatchGameManager : MonoBehaviour
 {
+    private int mistakes = 0;
+    public GameObject endGamePopup;
+    private float startTime;
     [Header("Flying Star")]
     public RectTransform flyingStar;
     public Vector2 starStartPosition = new Vector2(-900, 250);
@@ -22,6 +25,7 @@ public class MatchGameManager : MonoBehaviour
 
     void Start()
     {
+        startTime = Time.time;
         if (flyingStar != null)
         {
             flyingStar.gameObject.SetActive(false);
@@ -54,6 +58,12 @@ public class MatchGameManager : MonoBehaviour
         {
             yield return AnimateStarToSlot(currentStreak);
             currentStreak++;
+
+        }
+
+        if(currentStreak >= starTargets.Count)
+        {
+            EndGame();
         }
 
         SetResultImage(currentStreak);
@@ -67,7 +77,7 @@ public class MatchGameManager : MonoBehaviour
     IEnumerator WrongFlow(System.Action onFinished)
     {
         isBusy = true;
-
+        mistakes++;
         yield return new WaitForSeconds(0.8f);
 
         if (currentStreak > 0)
@@ -139,5 +149,21 @@ public class MatchGameManager : MonoBehaviour
         {
             Debug.LogWarning("MatchGameManager: resultSprites index out of range: " + index);
         }
+    }
+
+    void EndGame()
+    {
+        float timeTaken = Time.time - startTime;
+
+        if (RLManager_Game1.Instance != null)
+        {
+            Difficulty_game1 nextDifficulty =
+                RLManager_Game1.Instance.ProcessEpisode(mistakes, timeTaken);
+
+            Debug.Log("Next difficulty selected: " + nextDifficulty);
+        }
+
+        if (endGamePopup != null)
+            endGamePopup.SetActive(true);
     }
 }
