@@ -7,8 +7,7 @@ using System.Collections.Generic;
 public class AudioGameManager : MonoBehaviour
 {
     [Header("UI")]
-    
-    public TextMeshProUGUI feedbackText; // NEW: separate feedback text
+    public TextMeshProUGUI feedbackText;
     public Button[] answerButtons;
     public TextMeshProUGUI[] answerTexts;
 
@@ -21,6 +20,8 @@ public class AudioGameManager : MonoBehaviour
     private AudioChoiceData currentQuestion;
     private int correctButtonIndex;
 
+    private bool inputLocked = false;
+
     void Start()
     {
         feedbackText.gameObject.SetActive(false);
@@ -29,26 +30,37 @@ public class AudioGameManager : MonoBehaviour
 
     void LoadQuestion()
     {
+        if (questions.Count == 0)
+        {
+            Debug.LogError("AudioGameManager: No questions assigned.");
+            return;
+        }
+
         currentQuestion = questions[Random.Range(0, questions.Count)];
 
-
         feedbackText.gameObject.SetActive(false);
+        inputLocked = false;
 
-        // Shuffle indices
+        EnableButtons(true);
+
+        // Shuffle answer indices
         List<int> indices = new List<int> { 0, 1, 2 };
+
         for (int i = 0; i < indices.Count; i++)
         {
             int r = Random.Range(i, indices.Count);
             (indices[i], indices[r]) = (indices[r], indices[i]);
         }
 
-        // Assign texts and track correct index
+        // Assign answers
         for (int i = 0; i < answerButtons.Length; i++)
         {
             int choiceIndex = indices[i];
+
             answerTexts[i].text = currentQuestion.choices[choiceIndex];
 
-            int capturedIndex = i; // closure safety
+            int capturedIndex = i;
+
             answerButtons[i].onClick.RemoveAllListeners();
             answerButtons[i].onClick.AddListener(() => OnAnswerClicked(capturedIndex));
 
@@ -61,6 +73,13 @@ public class AudioGameManager : MonoBehaviour
 
     void OnAnswerClicked(int buttonIndex)
     {
+        if (inputLocked)
+            return;
+
+        inputLocked = true;
+
+        EnableButtons(false);
+
         if (buttonIndex == correctButtonIndex)
         {
             StartCoroutine(HandleAudioCorrect());
@@ -76,11 +95,13 @@ public class AudioGameManager : MonoBehaviour
         feedbackText.text = "CORRECT!!";
         feedbackText.gameObject.SetActive(true);
 
+        // Sends input to MatchGameManager (which updates RL)
         matchGameManager.HandleCorrect(() => { });
 
         yield return new WaitForSeconds(1f);
 
         feedbackText.gameObject.SetActive(false);
+
         LoadQuestion();
     }
 
@@ -89,22 +110,32 @@ public class AudioGameManager : MonoBehaviour
         feedbackText.text = "Try Again...";
         feedbackText.gameObject.SetActive(true);
 
+        // Sends input to MatchGameManager (which updates RL)
         matchGameManager.HandleWrong(() => { });
 
         yield return new WaitForSeconds(1f);
 
         feedbackText.gameObject.SetActive(false);
+
         LoadQuestion();
     }
 
-    public void ReplayAudio()
-{
-    if (currentQuestion == null || currentQuestion.audioClip == null)
+    void EnableButtons(bool enable)
     {
-        Debug.LogWarning("ReplayAudio: No current question or audio clip.");
-        return;
+        foreach (Button b in answerButtons)
+        {
+            b.interactable = enable;
+        }
     }
 
-    AudioManager.Instance.Play(currentQuestion.audioClip);
-}
+    public void ReplayAudio()
+    {
+        if (currentQuestion == null || currentQuestion.audioClip == null)
+        {
+            Debug.LogWarning("ReplayAudio: No audio clip.");
+            return;
+        }
+
+        AudioManager.Instance.Play(currentQuestion.audioClip);
+    }
 }

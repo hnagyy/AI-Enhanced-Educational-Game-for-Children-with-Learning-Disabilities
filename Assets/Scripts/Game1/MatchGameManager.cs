@@ -6,19 +6,25 @@ using System.Collections.Generic;
 public class MatchGameManager : MonoBehaviour
 {
     private int mistakes = 0;
-    public GameObject endGamePopup;
+    private int inputCount = 0;
+
+    [Header("RL Popups")]
+    public GameObject levelUpPopup;
+    public GameObject levelDownPopup;
+
     private float startTime;
+
     [Header("Flying Star")]
     public RectTransform flyingStar;
     public Vector2 starStartPosition = new Vector2(-900, 250);
     public float starMoveDuration = 1f;
 
     [Header("Star Slots (5)")]
-    public List<RectTransform> starTargets; // size = 5
+    public List<RectTransform> starTargets;
 
     [Header("Owl / Result Images")]
     public Image resultImage;
-    public List<Sprite> resultSprites; // size = 6 (0–5)
+    public List<Sprite> resultSprites;
 
     private int currentStreak = 0;
     private bool isBusy = false;
@@ -26,6 +32,7 @@ public class MatchGameManager : MonoBehaviour
     void Start()
     {
         startTime = Time.time;
+
         if (flyingStar != null)
         {
             flyingStar.gameObject.SetActive(false);
@@ -58,15 +65,18 @@ public class MatchGameManager : MonoBehaviour
         {
             yield return AnimateStarToSlot(currentStreak);
             currentStreak++;
-
         }
 
-        if(currentStreak >= starTargets.Count)
+        // If player reaches 5 stars → give diamond and reset stars
+        if (currentStreak >= starTargets.Count)
         {
-            EndGame();
+            currentStreak = 0;
         }
 
         SetResultImage(currentStreak);
+
+        // Register RL input
+        RegisterInput(false);
 
         yield return new WaitForSeconds(0.3f);
 
@@ -77,7 +87,9 @@ public class MatchGameManager : MonoBehaviour
     IEnumerator WrongFlow(System.Action onFinished)
     {
         isBusy = true;
+
         mistakes++;
+
         yield return new WaitForSeconds(0.8f);
 
         if (currentStreak > 0)
@@ -85,8 +97,63 @@ public class MatchGameManager : MonoBehaviour
 
         SetResultImage(currentStreak);
 
+        // Register RL input
+        RegisterInput(true);
+
         isBusy = false;
         onFinished?.Invoke();
+    }
+
+    void RegisterInput(bool wasMistake)
+    {
+        inputCount++;
+
+        float elapsed = Time.time - startTime;
+
+        // Update JSON every input
+        if (RLManager_Game1.Instance != null)
+        {
+            RLManager_Game1.Instance.UpdateMetricsJSON(mistakes, elapsed, inputCount);
+        }
+
+        // Evaluate RL every 20 inputs
+        if (inputCount >= 20)
+        {
+            EvaluateRL();
+        }
+    }
+
+    void EvaluateRL()
+    {
+        float timeTaken = Time.time - startTime;
+
+        if (RLManager_Game1.Instance != null)
+        {
+            Difficulty_game1 previous =
+                RLManager_Game1.Instance.CurrentDifficulty;
+
+            Difficulty_game1 nextDifficulty =
+                RLManager_Game1.Instance.ProcessEpisode(mistakes, timeTaken);
+
+            Debug.Log("RL decided difficulty: " + nextDifficulty);
+
+            if (nextDifficulty > previous)
+            {
+                // LEVEL UP
+                if (levelUpPopup != null)
+                    levelUpPopup.SetActive(true);
+            }
+            else if (nextDifficulty < previous)
+            {
+                // LEVEL DOWN
+                if (levelDownPopup != null)
+                    levelDownPopup.SetActive(true);
+            }
+        }
+
+        inputCount = 0;
+        mistakes = 0;
+        startTime = Time.time;
     }
 
     IEnumerator AnimateStarToSlot(int slotIndex)
@@ -110,7 +177,6 @@ public class MatchGameManager : MonoBehaviour
             yield break;
         }
 
-        // Convert target world position -> local anchored position in flyingStar's parent space
         Vector2 targetLocalPos;
         Vector2 screenPos = RectTransformUtility.WorldToScreenPoint(null, starTargets[slotIndex].position);
         RectTransformUtility.ScreenPointToLocalPointInRectangle(starParent, screenPos, null, out targetLocalPos);
@@ -122,6 +188,7 @@ public class MatchGameManager : MonoBehaviour
         Vector2 endLocal = targetLocalPos;
 
         float t = 0f;
+
         while (t < 1f)
         {
             t += Time.deltaTime / Mathf.Max(0.0001f, starMoveDuration);
@@ -129,10 +196,8 @@ public class MatchGameManager : MonoBehaviour
             yield return null;
         }
 
-        // Snap exactly to end
         flyingStar.anchoredPosition = endLocal;
 
-        // Hide flying star (your “slot stars” are usually separate images)
         flyingStar.gameObject.SetActive(false);
     }
 
@@ -149,21 +214,5 @@ public class MatchGameManager : MonoBehaviour
         {
             Debug.LogWarning("MatchGameManager: resultSprites index out of range: " + index);
         }
-    }
-
-    void EndGame()
-    {
-        float timeTaken = Time.time - startTime;
-
-        if (RLManager_Game1.Instance != null)
-        {
-            Difficulty_game1 nextDifficulty =
-                RLManager_Game1.Instance.ProcessEpisode(mistakes, timeTaken);
-
-            Debug.Log("Next difficulty selected: " + nextDifficulty);
-        }
-
-        if (endGamePopup != null)
-            endGamePopup.SetActive(true);
     }
 }

@@ -1,59 +1,37 @@
-﻿using UnityEngine;
+﻿using System.IO;
+using System.Globalization;
+using System.Collections.Generic;
 
-public class RLManager_game1 : MonoBehaviour
+class Program_game1
 {
-    public static RLManager_game1 Instance;
-
-    private QLearningAgent_game1 agent;
-    private Persona_game1 persona;
-
-    public Difficulty_game1 CurrentDifficulty = Difficulty_game1.Easy;
-
-    private void Awake()
+    static void Main()
     {
-        if (Instance == null)
+        Persona_game1 persona = new Persona_game1(Difficulty_game1.Easy, PersonaType_game1.EasyBiased);
+        QLearningAgent_game1 agent = new QLearningAgent_game1();
+
+        List<float> rewardsPerEpisode = new List<float>();
+
+        for (int episode = 0; episode < 1000; episode++)
         {
-            Instance = this;
+            int mistakesBucket = agent.MistakesBucket(persona.AvgMistakes);
+            int timeBucket = agent.TimeBucket(persona.AvgTimeTaken);
+            var state = (persona.Difficulty, mistakesBucket, timeBucket);
+
+            Difficulty_game1 action = agent.ChooseAction(state);
+            persona.Difficulty = action;
+
+            persona.SimulateGame();
+            float reward = persona.GetReward();
+            rewardsPerEpisode.Add(reward);
+
+            mistakesBucket = agent.MistakesBucket(persona.AvgMistakes);
+            timeBucket = agent.TimeBucket(persona.AvgTimeTaken);
+            var nextState = (persona.Difficulty, mistakesBucket, timeBucket);
+
+            agent.UpdateQ(state, action, reward, nextState);
+            agent.DecayEpsilon();
         }
-        else
-        {
-            Destroy(gameObject);
-            return;
-        }
 
-        agent = new QLearningAgent_game1();
-        persona = new Persona_game1(Difficulty_game1.Easy, PersonaType_game1.Bad);
-    }
-
-    public Difficulty_game1 ProcessEpisode(float mistakes, float timeTaken)
-    {
-        int mistakesBucket = agent.MistakesBucket(mistakes);
-        int timeBucket = agent.TimeBucket(timeTaken);
-
-        var state = (CurrentDifficulty, mistakesBucket, timeBucket);
-
-        persona.Difficulty = CurrentDifficulty;
-
-        // store the real gameplay data
-        //persona.RecordRealEpisode(mistakes, timeTaken);
-
-        float reward = persona.GetReward();
-
-        Difficulty_game1 action = agent.ChooseAction(state);
-
-        var nextState = (action, mistakesBucket, timeBucket);
-
-        agent.UpdateQ(state, action, reward, nextState);
-
-        agent.DecayEpsilon();
-
-        CurrentDifficulty = action;
-
-        Debug.Log("RL_game1 -> Mistakes: " + mistakes +
-                  " Time: " + timeTaken +
-                  " Reward: " + reward +
-                  " Next Difficulty: " + CurrentDifficulty);
-
-        return CurrentDifficulty;
+        agent.SaveQTable("qtable_game1.json");
     }
 }
