@@ -7,8 +7,44 @@ public class GameManager : MonoBehaviour
     public int barCount=0; //tracks if the status of bar that goes up/down with correct/incorrect answer
     public int maxBarCount=5;
 
+    public int numberOfGames=0;
+    public int numberOfCorrect=0;
+    public float startTime;
+    public float timeTaken;
+
+    // JSON storage
+    private const int BLOCK_SIZE = 10;
+    private float totalTimeBlock = 0f;
+    private int gamesInBlock = 0;
+    private int correctInBlock = 0;
+    private int blockIndex = 0;
+
+private string jsonPath;
+
+    [System.Serializable]
+    public class GameBlock
+    {
+        public int blockNumber;
+        public int gamesPlayed;
+        public int correctAnswers;
+        public float averageTime;
+    }
+
+    [System.Serializable]
+    public class BlockQueue
+    {
+        public GameBlock previous;
+        public GameBlock current;
+    }
+
+    private BlockQueue blockQueue = new BlockQueue();
+
+
+
     void Start()
     {
+        jsonPath = System.IO.Path.Combine(Application.persistentDataPath,"dyscalculia_game_blocks.json"
+);
         uiManager.InitializeUI();
         GenerateNewProblem();
     }
@@ -16,11 +52,15 @@ public class GameManager : MonoBehaviour
     //creates a visual problem and displays it to the screen
     void GenerateNewProblem()
     {
+        numberOfGames++;
+
        //update character/progress after result of previous problem
         uiManager.UpdateCharacter(barCount);
         uiManager.UpdateProgessBar(barCount);
 
         VisualComparisonProblem problem = new VisualComparisonProblem(1,5);
+
+        startTime=Time.time;//indicats when game starts
         uiManager.DisplayVisualComparisonProblem(problem, OnAnswerSelected);
     }
 
@@ -28,10 +68,19 @@ public class GameManager : MonoBehaviour
     void OnAnswerSelected(bool correct)
     {
         //feedbackManager.ShowFeedback(correct);
+        timeTaken=Time.time-startTime; //calculates time once an answer is selected
+        totalTimeBlock += timeTaken;
+        gamesInBlock++;
+
+        if (correct)
+        {
+            correctInBlock++;
+        }
 
         if (correct)
         {
             Debug.Log("Correct!");
+            numberOfCorrect++;
             
             barCount++; 
             if (barCount>=maxBarCount)
@@ -60,8 +109,42 @@ public class GameManager : MonoBehaviour
               // uiManager.UpdateProgessBar(barCount);
             }
         }
+        Debug.Log($"game#:{numberOfGames}, numberOfCorrect:{numberOfCorrect}, timeTaken:{timeTaken}");
+
+        if (gamesInBlock >= BLOCK_SIZE)
+        {
+            SaveBlock();
+        }
+
         Invoke(nameof(GenerateNewProblem), 1f);
     }
+
+    void SaveBlock()
+    {
+        blockIndex++;
+
+        GameBlock newBlock = new GameBlock();
+        newBlock.blockNumber = blockIndex;
+        newBlock.gamesPlayed = gamesInBlock;
+        newBlock.correctAnswers = correctInBlock;
+        newBlock.averageTime = totalTimeBlock / gamesInBlock;
+
+        // Shift queue
+        blockQueue.previous = blockQueue.current;
+        blockQueue.current = newBlock;
+
+        // Save JSON
+        string json = JsonUtility.ToJson(blockQueue, true);
+        System.IO.File.WriteAllText(jsonPath, json);
+
+        Debug.Log("Saved block queue JSON: " + json);
+
+        // Reset counters for next block
+        gamesInBlock = 0;
+        totalTimeBlock = 0f;
+        correctInBlock = 0;
+    }
+        
 
 }
 
