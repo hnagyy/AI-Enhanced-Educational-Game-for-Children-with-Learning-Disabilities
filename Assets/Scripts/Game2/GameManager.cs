@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.IO;
 
 public class GameManager : MonoBehaviour
 {
@@ -40,11 +41,30 @@ private string jsonPath;
     private BlockQueue blockQueue = new BlockQueue();
 
 
+    private RLManagerGame2 rlManager;
+    private Difficulty currentDifficulty = Difficulty.Easy; // default
+    private Difficulty recommendedDifficulty;
+    private string persistentQTablePath;
 
     void Start()
     {
-        jsonPath = System.IO.Path.Combine(Application.persistentDataPath,"dyscalculia_game_blocks.json"
-);
+        jsonPath = System.IO.Path.Combine(Application.persistentDataPath, "dyscalculia_game_blocks.json")
+        ;
+        // Where the user’s live Q-table will be stored
+        persistentQTablePath = Path.Combine(Application.persistentDataPath, "qtable.json");
+
+        // Path to pretrained Q-table in Assets
+        string defaultQTablePath = Path.Combine(Application.dataPath, "JsonGame2/qtable.json");
+
+        // Copy pretrained Q-table on first run
+        if (!File.Exists(persistentQTablePath))
+        {
+            File.Copy(defaultQTablePath, persistentQTablePath);
+            Debug.Log("Copied pretrained Q-table to persistent path for first run.");
+        }
+
+        rlManager = new RLManagerGame2(persistentQTablePath);
+
         uiManager.InitializeUI();
         GenerateNewProblem();
     }
@@ -138,6 +158,10 @@ private string jsonPath;
         System.IO.File.WriteAllText(jsonPath, json);
 
         Debug.Log("Saved block queue JSON: " + json);
+
+        // --- RL Integration ---
+        recommendedDifficulty = rlManager.RecommendNextDifficulty(newBlock, currentDifficulty);
+        Debug.Log("RL recommended next difficulty: " + currentDifficulty + "-->" + recommendedDifficulty);
 
         // Reset counters for next block
         gamesInBlock = 0;
