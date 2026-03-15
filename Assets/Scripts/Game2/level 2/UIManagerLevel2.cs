@@ -44,6 +44,9 @@ public class UIManagerLevel2 : MonoBehaviour
     public Sprite correctSprite;
     public Sprite wrongSprite;
 
+    //RL feedback
+    public GameObject levelUpPopup, levelDownPopup;
+    public Button levelUpButton, dontLevelUpButton, levelDownButton, dontLevelDownButton;
     //for displaying progress bar
     public Image[] barIcons = new Image[5];
     public Sprite filledAxe;
@@ -271,4 +274,32 @@ public class UIManagerLevel2 : MonoBehaviour
         q2Text.gameObject.SetActive(true); 
         q2SignText.gameObject.SetActive(true);
     }
+
+    public void RecommendLevelUp()
+    {
+        levelUpPopup.SetActive(true);
+       // levelUpButton.onClick.AddListener(LoadLevel3); 
+        dontLevelUpButton.onClick.AddListener(DeactivateLevelUpPopup); 
+ 
+    }
+
+    public void RecommendLevelDown()
+    {
+        levelDownPopup.SetActive(true);
+       // levelDownButton.onClick.AddListener(LoadLevel2);
+        dontLevelDownButton.onClick.AddListener(DeactivateLevelDownPopup); 
+
+    }
+
+    public void DeactivateLevelUpPopup()
+    {
+        levelUpPopup.SetActive(false);
+    }
+
+    public void DeactivateLevelDownPopup()
+    {
+        levelDownPopup.SetActive(false);
+    }
+
+    
 }

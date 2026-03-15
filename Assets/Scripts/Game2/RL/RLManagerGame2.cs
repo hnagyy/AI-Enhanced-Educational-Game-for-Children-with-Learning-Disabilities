@@ -16,7 +16,7 @@ public class RLManagerGame2
     }
 
     // Convert a GameBlock to a state the agent understands
-    public (Difficulty, int, int) GetStateFromBlock(GameManager.GameBlock block, Difficulty previousDifficulty = Difficulty.Medium)
+    public (Difficulty, int, int) GetStateFromBlock(GameBlock block, Difficulty previousDifficulty = Difficulty.Medium)
     {
         int mistakes = block.gamesPlayed - block.correctAnswers;
         int mistakesBucket = agent.MistakesBucket(mistakes);
@@ -26,7 +26,7 @@ public class RLManagerGame2
     }
 
     // Returns the recommended difficulty for the next block
-    public Difficulty RecommendNextDifficulty(GameManager.GameBlock block, Difficulty previousDifficulty = Difficulty.Medium)
+    public Difficulty RecommendNextDifficulty(GameBlock block, Difficulty previousDifficulty = Difficulty.Medium)
     {
         var state = GetStateFromBlock(block, previousDifficulty);
         return agent.ChooseAction(state);

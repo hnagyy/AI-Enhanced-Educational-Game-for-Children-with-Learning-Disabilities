@@ -604,7 +604,19 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 181562163}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 1728775959}
+        m_TargetAssemblyTypeName: SceneLoader, Assembly-CSharp
+        m_MethodName: LoadScene
+        m_Mode: 5
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: G2L2
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!114 &181562163
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -765,6 +777,9 @@ MonoBehaviour:
   feedbackImage: {fileID: 546052970}
   correctSprite: {fileID: 21300000, guid: fcd5ae234d5a9436a9164eac312ec654, type: 3}
   wrongSprite: {fileID: 21300000, guid: 360f2f96886ac4beba92766eb84dc913, type: 3}
+  levelUpPopup: {fileID: 815642238}
+  levelUpButton: {fileID: 181562162}
+  staySameButton: {fileID: 169591615}
   barIcons:
   - {fileID: 1456613081}
   - {fileID: 1842593160}

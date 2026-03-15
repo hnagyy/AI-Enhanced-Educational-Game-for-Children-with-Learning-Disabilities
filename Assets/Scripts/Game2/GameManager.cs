@@ -23,15 +23,6 @@ public class GameManager : MonoBehaviour
 private string jsonPath;
 
     [System.Serializable]
-    public class GameBlock
-    {
-        public int blockNumber;
-        public int gamesPlayed;
-        public int correctAnswers;
-        public float averageTime;
-    }
-
-    [System.Serializable]
     public class BlockQueue
     {
         public GameBlock previous;
@@ -48,16 +39,17 @@ private string jsonPath;
 
     void Start()
     {
-        jsonPath = System.IO.Path.Combine(Application.persistentDataPath, "dyscalculia_game_blocks.json")
-        ;
+        jsonPath = System.IO.Path.Combine(Application.persistentDataPath, "dyscalculia_game_blocks.json");
         // Where the user’s live Q-table will be stored
         persistentQTablePath = Path.Combine(Application.persistentDataPath, "qtable.json");
 
+        //Debug.Log("QTable path: " + persistentQTablePath);
+
         // Path to pretrained Q-table in Assets
-        string defaultQTablePath = Path.Combine(Application.dataPath, "JsonGame2/qtable.json");
+        string defaultQTablePath = Path.Combine(Application.dataPath, "JsonGame2/pretrained_qtable.json");
 
         // Copy pretrained Q-table on first run
-        if (!File.Exists(persistentQTablePath))
+        if (!File.Exists(persistentQTablePath) && File.Exists(defaultQTablePath))
         {
             File.Copy(defaultQTablePath, persistentQTablePath);
             Debug.Log("Copied pretrained Q-table to persistent path for first run.");
@@ -129,7 +121,7 @@ private string jsonPath;
               // uiManager.UpdateProgessBar(barCount);
             }
         }
-        Debug.Log($"game#:{numberOfGames}, numberOfCorrect:{numberOfCorrect}, timeTaken:{timeTaken}");
+       // Debug.Log($"game#:{numberOfGames}, numberOfCorrect:{numberOfCorrect}, timeTaken:{timeTaken}");
 
         if (gamesInBlock >= BLOCK_SIZE)
         {
@@ -167,6 +159,11 @@ private string jsonPath;
         gamesInBlock = 0;
         totalTimeBlock = 0f;
         correctInBlock = 0;
+
+        if (recommendedDifficulty==Difficulty.Medium || recommendedDifficulty == Difficulty.Hard)
+        {
+            uiManager.RecommendLevelUp();
+        }
     }
         
 
