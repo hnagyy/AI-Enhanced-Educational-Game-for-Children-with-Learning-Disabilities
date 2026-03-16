@@ -44,5 +44,11 @@ EditorBuildSettings:
   - enabled: 0
     path: Assets/Scenes/Game1/CorrectAnswer.unity
     guid: 5af837919b1c2b14a9faad1a75b343a3
+  - enabled: 1
+    path: Assets/Scenes/Game3/G3L2.unity
+    guid: 57139c7e0ccc64040b19e825fa679558
+  - enabled: 1
+    path: Assets/Scenes/Game3/G3L3.unity
+    guid: f39dfd376e7ec4b01af2bbde111af184
   m_configObjects: {}
   m_UseUCBPForAssetBundles: 0

@@ -1,11 +1,17 @@
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.SceneManagement;
 using System.Collections.Generic;
+using System.IO;
+using System;
 
 public class APD2 : MonoBehaviour
 {
     [Header("Question Pool")]
     public AudioQuestion[] questions;
+
+    [Header("Level Info")]
+    public int levelNumber = 2;
 
     [Header("Audio")]
     public AudioSource audioSource;
@@ -36,19 +42,26 @@ public class APD2 : MonoBehaviour
     [Header("Decision Popup (RL Controlled)")]
     public GameObject decisionPopup;
     public Text decisionText;
+    public Button decisionNextButton;
+    public Button decisionNextLevelButton;
+
+    [Header("RL Integration")]
+    public APD2RLBridge rlBridge;
+    public string nextLevelSceneName = "";
 
     [Header("Optional UI")]
     public Text statsText;
 
-    [Header("Decision Settings")]
+    [Header("Game Length")]
     public int firstGameQuestions = 20;
     public int nextGamesQuestions = 10;
 
-    // runtime stats
+    [Header("JSON File Names")]
+    public string rawJsonFileName = "APD2_AllRounds.json";
+    public string averagesJsonFileName = "APD2_BlockAverages.json";
+
     private int wins = 0;
     private int losses = 0;
-    private int normalAudioClicks = 0;
-    private int slowAudioClicks = 0;
 
     private AudioQuestion current;
 
@@ -56,25 +69,96 @@ public class APD2 : MonoBehaviour
     private int currentGameQuestionLimit = 20;
     private int gameNumber = 1;
 
+    private int overallQuestionCounter = 0;
+
     private HashSet<int> usedQuestionIndices = new HashSet<int>();
     private bool waitingForDecision = false;
+    private bool pendingAdvanceDecision = false;
+
+    private float attemptStartTime;
+    private int roundNormalAudioClicks = 0;
+    private int roundSlowAudioClicks = 0;
+
+    private string rawJsonPath;
+    private string averagesJsonPath;
+
+    private const int MAX_STORED_ROUNDS = 20;
+    private const int BLOCK_SIZE = 10;
+
+    [System.Serializable]
+    private class RoundRecord
+    {
+        public int level;
+        public int gameNumber;
+        public int overallQuestionNumber;
+        public int roundNumber;
+        public string questionID;
+
+        public float timeSeconds;
+        public int mistakes;
+        public int normalAudioClicks;
+        public int slowAudioClicks;
+        public bool winThisRound;
+    }
+
+    [System.Serializable]
+    private class RoundsWrapper
+    {
+        public List<RoundRecord> rounds = new List<RoundRecord>();
+    }
+
+    [System.Serializable]
+    private class BlockAvg
+    {
+        public int index;
+        public int level;
+        public float avgMistakes;
+        public float avgAudioClicks;
+        public float avgHints;
+    }
+
+    [System.Serializable]
+    private class BlocksQueueWrapper
+    {
+        public BlockAvg previous;
+        public BlockAvg current;
+    }
+
+    private RoundsWrapper allRoundsData = new RoundsWrapper();
+    private BlocksQueueWrapper blocksQueue = new BlocksQueueWrapper();
 
     void Start()
     {
-        playButton.onClick.AddListener(PlayNormal);
-        slowButton.onClick.AddListener(PlaySlow);
-        submitButton.onClick.AddListener(OnSubmit);
+        rawJsonPath = Path.Combine(Application.persistentDataPath, rawJsonFileName);
+        averagesJsonPath = Path.Combine(Application.persistentDataPath, averagesJsonFileName);
 
-        nextButtonCorrect.onClick.AddListener(NextRound);
-        nextButtonIncorrect.onClick.AddListener(NextRound);
-        almostThereNextButton.onClick.AddListener(NextRound);
+        LoadRawJson();
+        LoadAveragesJson();
 
-        correctPopup.SetActive(false);
-        incorrectPopup.SetActive(false);
-        almostTherePopup.SetActive(false);
-        decisionPopup.SetActive(false);
+        if (playButton != null) playButton.onClick.AddListener(PlayNormal);
+        if (slowButton != null) slowButton.onClick.AddListener(PlaySlow);
+        if (submitButton != null) submitButton.onClick.AddListener(OnSubmit);
 
-        StartNewGame(true); // first game
+        if (nextButtonCorrect != null) nextButtonCorrect.onClick.AddListener(NextRound);
+        if (nextButtonIncorrect != null) nextButtonIncorrect.onClick.AddListener(NextRound);
+        if (almostThereNextButton != null) almostThereNextButton.onClick.AddListener(NextRound);
+
+        if (decisionNextButton != null) decisionNextButton.onClick.AddListener(ConfirmRedoLevel);
+        if (decisionNextLevelButton != null) decisionNextLevelButton.onClick.AddListener(ConfirmNextLevel);
+
+        if (correctPopup != null) correctPopup.SetActive(false);
+        if (incorrectPopup != null) incorrectPopup.SetActive(false);
+        if (almostTherePopup != null) almostTherePopup.SetActive(false);
+        if (decisionPopup != null) decisionPopup.SetActive(false);
+
+        if (decisionNextButton != null) decisionNextButton.gameObject.SetActive(false);
+        if (decisionNextLevelButton != null) decisionNextLevelButton.gameObject.SetActive(false);
+
+        Debug.Log("Persistent Data Path: " + Application.persistentDataPath);
+        Debug.Log("APD2 Raw JSON Path: " + rawJsonPath);
+        Debug.Log("APD2 Averages JSON Path: " + averagesJsonPath);
+
+        StartNewGame(true);
     }
 
     void StartNewGame(bool isFirstGame)
@@ -82,18 +166,20 @@ public class APD2 : MonoBehaviour
         questionsCompletedThisGame = 0;
         usedQuestionIndices.Clear();
         waitingForDecision = false;
-        decisionPopup.SetActive(false);
+
+        if (decisionPopup != null) decisionPopup.SetActive(false);
+        if (decisionNextButton != null) decisionNextButton.gameObject.SetActive(false);
+        if (decisionNextLevelButton != null) decisionNextLevelButton.gameObject.SetActive(false);
 
         currentGameQuestionLimit = isFirstGame ? firstGameQuestions : nextGamesQuestions;
 
-        // safety in case question pool is smaller than requested count
         if (questions != null && questions.Length < currentGameQuestionLimit)
         {
-            Debug.LogWarning("Question pool has fewer questions than this game requires. " +
-                             "Questions may repeat because the pool is too small.");
+            Debug.LogWarning("Question pool has fewer questions than this game requires. Questions may repeat because the pool is too small.");
         }
 
         PrepareNewRound();
+        UpdateStatsUI();
     }
 
     void PrepareNewRound()
@@ -101,47 +187,55 @@ public class APD2 : MonoBehaviour
         if (waitingForDecision) return;
         if (questions == null || questions.Length == 0) return;
 
-        answerInput.text = "";
-        answerInput.ActivateInputField();
+        if (answerInput != null)
+        {
+            answerInput.text = "";
+            answerInput.ActivateInputField();
+        }
 
         int idx = PickUnusedQuestionIndex();
         current = questions[idx];
 
-        correctPopup.SetActive(false);
-        incorrectPopup.SetActive(false);
-        almostTherePopup.SetActive(false);
+        if (correctPopup != null) correctPopup.SetActive(false);
+        if (incorrectPopup != null) incorrectPopup.SetActive(false);
+        if (almostTherePopup != null) almostTherePopup.SetActive(false);
+
+        roundNormalAudioClicks = 0;
+        roundSlowAudioClicks = 0;
+        attemptStartTime = Time.time;
 
         UpdateStatsUI();
     }
 
     int PickUnusedQuestionIndex()
     {
-        // if all questions in the pool were used already, stop clearing automatically
-        // because user said no repeat in same game
+        if (questions == null || questions.Length == 0)
+            return 0;
+
         if (usedQuestionIndices.Count >= questions.Length)
         {
-            Debug.LogWarning("All available questions in the pool were already used in this game.");
-            return 0;
+            Debug.LogWarning("All available questions in the pool were already used in this game. Restarting question pool for this game.");
+            usedQuestionIndices.Clear();
         }
 
         int idx;
         do
         {
-            idx = Random.Range(0, questions.Length);
-        } while (usedQuestionIndices.Contains(idx));
+            idx = UnityEngine.Random.Range(0, questions.Length);
+        }
+        while (usedQuestionIndices.Contains(idx));
 
         usedQuestionIndices.Add(idx);
         return idx;
     }
 
-    // ---------------- GAME LOGIC ----------------
     void OnSubmit()
     {
         if (waitingForDecision || current == null) return;
 
         string correctRaw = current.id;
         string correct = Normalize(correctRaw);
-        string typed = Normalize(answerInput.text);
+        string typed = Normalize(answerInput != null ? answerInput.text : "");
 
         int distExact = Levenshtein(typed, correct);
 
@@ -150,39 +244,52 @@ public class APD2 : MonoBehaviour
         int distPhonics = Levenshtein(typedP, correctP);
 
         questionsCompletedThisGame++;
+        overallQuestionCounter++;
 
-        // hide all popups
-        if (correctPopup) correctPopup.SetActive(false);
-        if (incorrectPopup) incorrectPopup.SetActive(false);
-        if (almostTherePopup) almostTherePopup.SetActive(false);
+        if (correctPopup != null) correctPopup.SetActive(false);
+        if (incorrectPopup != null) incorrectPopup.SetActive(false);
+        if (almostTherePopup != null) almostTherePopup.SetActive(false);
+
+        float roundTime = Time.time - attemptStartTime;
+
+        bool winThisRound = false;
+        int mistakes = 0;
 
         if (distExact == 0)
         {
-            // perfect spelling only
             wins++;
-            if (correctPopup) correctPopup.SetActive(true);
+            winThisRound = true;
+            mistakes = 0;
+
+            if (correctPopup != null)
+                correctPopup.SetActive(true);
         }
         else if (distExact == 1 || distPhonics == 0)
         {
-            // 1-letter off OR phonics-equivalent -> Almost There
             losses++;
+            winThisRound = false;
+            mistakes = 1;
 
-            if (almostThereWordText)
+            if (almostThereWordText != null)
                 almostThereWordText.text = "Almost there!\nCorrect word:\n" + correctRaw;
 
-            if (almostTherePopup) almostTherePopup.SetActive(true);
+            if (almostTherePopup != null)
+                almostTherePopup.SetActive(true);
         }
         else
         {
-            // truly incorrect
             losses++;
+            winThisRound = false;
+            mistakes = 1;
 
-            if (correctWordText)
+            if (correctWordText != null)
                 correctWordText.text = "Correct word:\n" + correctRaw;
 
-            if (incorrectPopup) incorrectPopup.SetActive(true);
+            if (incorrectPopup != null)
+                incorrectPopup.SetActive(true);
         }
 
+        SaveRoundRecord(winThisRound, mistakes, roundTime, correctRaw);
         UpdateStatsUI();
 
         if (questionsCompletedThisGame >= currentGameQuestionLimit)
@@ -205,59 +312,144 @@ public class APD2 : MonoBehaviour
     void ShowDecisionPopup()
     {
         waitingForDecision = true;
-        audioSource.Stop();
 
-        correctPopup.SetActive(false);
-        incorrectPopup.SetActive(false);
-        almostTherePopup.SetActive(false);
+        if (audioSource != null)
+            audioSource.Stop();
 
-        decisionText.text =
-            "Game " + gameNumber + " complete (" + currentGameQuestionLimit + " questions).\n" +
-            "The system is deciding whether to:\n" +
-            "• Move to the next level\n" +
-            "• Or repeat this level";
+        if (correctPopup != null) correctPopup.SetActive(false);
+        if (incorrectPopup != null) incorrectPopup.SetActive(false);
+        if (almostTherePopup != null) almostTherePopup.SetActive(false);
 
-        decisionPopup.SetActive(true);
+        if (decisionPopup != null)
+            decisionPopup.SetActive(true);
+
+        if (decisionNextButton != null)
+            decisionNextButton.gameObject.SetActive(false);
+
+        if (decisionNextLevelButton != null)
+            decisionNextLevelButton.gameObject.SetActive(false);
+
+        if (decisionText != null)
+        {
+            decisionText.text =
+                "Game " + gameNumber + " complete (" + currentGameQuestionLimit + " questions).\n" +
+                "The system is evaluating the child's performance...";
+        }
+
+        RunRLDecision();
     }
 
-    // RL will call this later
+    void RunRLDecision()
+    {
+        if (rlBridge == null)
+        {
+            pendingAdvanceDecision = false;
+
+            if (decisionText != null)
+            {
+                decisionText.text =
+                    "RL bridge is not assigned.\n" +
+                    "Default decision: stay on same level.";
+            }
+
+            ShowDecisionButtons();
+            return;
+        }
+
+        string rlMessage;
+        pendingAdvanceDecision = rlBridge.EvaluateDecision(averagesJsonPath, levelNumber, out rlMessage);
+
+        if (decisionText != null)
+            decisionText.text = rlMessage;
+
+        ShowDecisionButtons();
+    }
+
+    void ShowDecisionButtons()
+    {
+        if (pendingAdvanceDecision)
+        {
+            if (decisionNextButton != null)
+                decisionNextButton.gameObject.SetActive(false);
+
+            if (decisionNextLevelButton != null)
+                decisionNextLevelButton.gameObject.SetActive(true);
+        }
+        else
+        {
+            if (decisionNextLevelButton != null)
+                decisionNextLevelButton.gameObject.SetActive(false);
+
+            if (decisionNextButton != null)
+                decisionNextButton.gameObject.SetActive(true);
+        }
+    }
+
+    public void ConfirmRedoLevel()
+    {
+        if (!waitingForDecision) return;
+        ApplyRLDecision(false);
+    }
+
+    public void ConfirmNextLevel()
+    {
+        if (!waitingForDecision) return;
+        ApplyRLDecision(true);
+    }
+
     public void ApplyRLDecision(bool advance)
     {
-        decisionPopup.SetActive(false);
+        if (decisionPopup != null)
+            decisionPopup.SetActive(false);
+
+        if (decisionNextButton != null)
+            decisionNextButton.gameObject.SetActive(false);
+
+        if (decisionNextLevelButton != null)
+            decisionNextLevelButton.gameObject.SetActive(false);
+
         waitingForDecision = false;
 
         if (advance)
         {
-            Debug.Log("Advance to next level");
+            Debug.Log("RL decision: Advance to next level");
+
+            if (!string.IsNullOrEmpty(nextLevelSceneName))
+            {
+                SceneManager.LoadScene(nextLevelSceneName);
+                return;
+            }
+
             gameNumber++;
-            StartNewGame(false); // every next game = 10 questions
+            StartNewGame(false);
         }
         else
         {
-            Debug.Log("Repeat same level");
+            Debug.Log("RL decision: Repeat same level");
             gameNumber++;
-            StartNewGame(false); // repeated/new next game also = 10 questions
+            StartNewGame(false);
         }
     }
 
-    // ---------------- AUDIO ----------------
     void PlayNormal()
     {
         if (waitingForDecision || current == null) return;
-        normalAudioClicks++;
+
+        roundNormalAudioClicks++;
         Play(current.audioClip, 1f);
     }
 
     void PlaySlow()
     {
         if (waitingForDecision || current == null) return;
-        slowAudioClicks++;
+
+        roundSlowAudioClicks++;
         Play(current.audioClip, slowPitch);
     }
 
     void Play(AudioClip clip, float pitch)
     {
-        if (clip == null) return;
+        if (clip == null || audioSource == null) return;
 
         audioSource.Stop();
         audioSource.pitch = pitch;
@@ -265,7 +457,6 @@ public class APD2 : MonoBehaviour
         audioSource.Play();
     }
 
-    // ---------------- UI ----------------
     void UpdateStatsUI()
     {
         if (statsText == null) return;
@@ -277,7 +468,205 @@ public class APD2 : MonoBehaviour
             "Question: " + questionsCompletedThisGame + " / " + currentGameQuestionLimit;
     }
 
-    // ---------------- SPELLING ----------------
+    void SaveRoundRecord(bool winThisRound, int mistakes, float roundTime, string questionID)
+    {
+        RoundRecord newRecord = new RoundRecord();
+
+        newRecord.level = levelNumber;
+        newRecord.gameNumber = gameNumber;
+        newRecord.overallQuestionNumber = overallQuestionCounter;
+        newRecord.roundNumber = questionsCompletedThisGame;
+        newRecord.questionID = questionID;
+
+        newRecord.timeSeconds = roundTime;
+        newRecord.mistakes = mistakes;
+        newRecord.normalAudioClicks = roundNormalAudioClicks;
+        newRecord.slowAudioClicks = roundSlowAudioClicks;
+        newRecord.winThisRound = winThisRound;
+
+        allRoundsData.rounds.Add(newRecord);
+
+        while (allRoundsData.rounds.Count > MAX_STORED_ROUNDS)
+        {
+            allRoundsData.rounds.RemoveAt(0);
+        }
+
+        SaveRawJson();
+        RebuildAveragesFromLatest20();
+    }
+
+    void RebuildAveragesFromLatest20()
+    {
+        if (allRoundsData == null || allRoundsData.rounds == null)
+        {
+            blocksQueue = new BlocksQueueWrapper();
+            SaveAveragesJson();
+            return;
+        }
+
+        int count = allRoundsData.rounds.Count;
+
+        if (count < BLOCK_SIZE)
+        {
+            blocksQueue.previous = null;
+            blocksQueue.current = ComputeAverageBlock(0, count, 1);
+            SaveAveragesJson();
+            return;
+        }
+
+        if (count < MAX_STORED_ROUNDS)
+        {
+            blocksQueue.previous = null;
+            blocksQueue.current = ComputeAverageBlock(count - BLOCK_SIZE, BLOCK_SIZE, 1);
+            SaveAveragesJson();
+            return;
+        }
+
+        blocksQueue.previous = ComputeAverageBlock(0, 10, 1);
+        blocksQueue.current = ComputeAverageBlock(10, 10, 2);
+        SaveAveragesJson();
+    }
+
+    BlockAvg ComputeAverageBlock(int startIndex, int count, int blockIndex)
+    {
+        BlockAvg block = new BlockAvg();
+        block.index = blockIndex;
+        block.level = levelNumber;
+
+        if (allRoundsData == null || allRoundsData.rounds == null || allRoundsData.rounds.Count == 0 || count <= 0)
+        {
+            block.avgMistakes = 0f;
+            block.avgAudioClicks = 0f;
+            block.avgHints = 0f;
+            return block;
+        }
+
+        float sumMistakes = 0f;
+        float sumAudioClicks = 0f;
+        float sumHints = 0f;
+
+        int endIndex = Mathf.Min(startIndex + count, allRoundsData.rounds.Count);
+
+        for (int i = startIndex; i < endIndex; i++)
+        {
+            RoundRecord r = allRoundsData.rounds[i];
+            sumMistakes += r.mistakes;
+            sumAudioClicks += r.normalAudioClicks + r.slowAudioClicks;
+            sumHints += r.slowAudioClicks;
+        }
+
+        int actualCount = endIndex - startIndex;
+
+        block.avgMistakes = actualCount > 0 ? sumMistakes / actualCount : 0f;
+        block.avgAudioClicks = actualCount > 0 ? sumAudioClicks / actualCount : 0f;
+        block.avgHints = actualCount > 0 ? sumHints / actualCount : 0f;
+
+        return block;
+    }
+
+    void LoadRawJson()
+    {
+        if (!File.Exists(rawJsonPath))
+        {
+            allRoundsData = new RoundsWrapper();
+            SaveRawJson();
+            return;
+        }
+
+        try
+        {
+            string json = File.ReadAllText(rawJsonPath);
+
+            if (string.IsNullOrWhiteSpace(json))
+            {
+                allRoundsData = new RoundsWrapper();
+                SaveRawJson();
+                return;
+            }
+
+            allRoundsData = JsonUtility.FromJson<RoundsWrapper>(json);
+
+            if (allRoundsData == null)
+                allRoundsData = new RoundsWrapper();
+
+            if (allRoundsData.rounds == null)
+                allRoundsData.rounds = new List<RoundRecord>();
+
+            while (allRoundsData.rounds.Count > MAX_STORED_ROUNDS)
+            {
+                allRoundsData.rounds.RemoveAt(0);
+            }
+
+            if (allRoundsData.rounds.Count > 0)
+                overallQuestionCounter = allRoundsData.rounds[allRoundsData.rounds.Count - 1].overallQuestionNumber;
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning("Failed to load APD2 raw JSON: " + e.Message);
+            allRoundsData = new RoundsWrapper();
+        }
+    }
+
+    void SaveRawJson()
+    {
+        try
+        {
+            string json = JsonUtility.ToJson(allRoundsData, true);
+            File.WriteAllText(rawJsonPath, json);
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning("Failed to save APD2 raw JSON: " + e.Message);
+        }
+    }
+
+    void LoadAveragesJson()
+    {
+        if (!File.Exists(averagesJsonPath))
+        {
+            blocksQueue = new BlocksQueueWrapper();
+            SaveAveragesJson();
+            return;
+        }
+
+        try
+        {
+            string json = File.ReadAllText(averagesJsonPath);
+
+            if (string.IsNullOrWhiteSpace(json))
+            {
+                blocksQueue = new BlocksQueueWrapper();
+                SaveAveragesJson();
+                return;
+            }
+
+            BlocksQueueWrapper loaded = JsonUtility.FromJson<BlocksQueueWrapper>(json);
+
+            if (loaded != null)
+                blocksQueue = loaded;
+            else
+                blocksQueue = new BlocksQueueWrapper();
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning("Failed to load APD2 averages JSON: " + e.Message);
+            blocksQueue = new BlocksQueueWrapper();
+        }
+    }
+
+    void SaveAveragesJson()
+    {
+        try
+        {
+            string json = JsonUtility.ToJson(blocksQueue, true);
+            File.WriteAllText(averagesJsonPath, json);
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning("Failed to save APD2 averages JSON: " + e.Message);
+        }
+    }
+
     string Normalize(string s)
     {
         s = s.Trim().ToLowerInvariant();
@@ -291,15 +680,20 @@ public class APD2 : MonoBehaviour
     int Levenshtein(string a, string b)
     {
         int[,] d = new int[a.Length + 1, b.Length + 1];
+
         for (int i = 0; i <= a.Length; i++) d[i, 0] = i;
         for (int j = 0; j <= b.Length; j++) d[0, j] = j;
 
         for (int i = 1; i <= a.Length; i++)
+        {
             for (int j = 1; j <= b.Length; j++)
+            {
                 d[i, j] = Mathf.Min(
                     Mathf.Min(d[i - 1, j] + 1, d[i, j - 1] + 1),
                     d[i - 1, j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1)
                 );
+            }
+        }
 
         return d[a.Length, b.Length];
     }
@@ -308,25 +702,20 @@ public class APD2 : MonoBehaviour
     {
         if (string.IsNullOrEmpty(s)) return "";
 
-        // multi-letter first
         s = s.Replace("ph", "f");
         s = s.Replace("ck", "k");
 
-        // ee/ea (long e)
         s = s.Replace("ee", "i");
         s = s.Replace("ea", "i");
 
-        // soft g -> j (only before e,i,y)
         s = s.Replace("gi", "ji");
         s = s.Replace("ge", "je");
         s = s.Replace("gy", "jy");
 
-        // c -> k only before a,o,u
         s = s.Replace("ca", "ka");
         s = s.Replace("co", "ko");
         s = s.Replace("cu", "ku");
 
-        // y -> i only at end
         if (s.EndsWith("y"))
             s = s.Substring(0, s.Length - 1) + "i";
 

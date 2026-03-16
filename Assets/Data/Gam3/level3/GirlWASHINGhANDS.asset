@@ -12,12 +12,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ae03c81165bb44139bbda7ddc84065c4, type: 3}
   m_Name: GirlWASHINGhANDS
   m_EditorClassIdentifier: Assembly-CSharp::AUDIOQUESTION
-  audioClip: {fileID: 0}
+  audioClip: {fileID: 8300000, guid: 5dd7cae5db44b4335a6e17bbf8ee66a1, type: 3}
   choices:
-  - picture: {fileID: 0}
+  - picture: {fileID: 525315240347407741, guid: 91c30fbe1525a431f9dc8e7b59b15d0d, type: 3}
+    isCorrect: 1
+  - picture: {fileID: -7114477305770866935, guid: 3caa988bbfd28462b8fe187b342ec6ac, type: 3}
     isCorrect: 0
-  - picture: {fileID: 0}
-    isCorrect: 0
-  - picture: {fileID: 0}
+  - picture: {fileID: -7378012945911471583, guid: c7a087925a0c449438c884e8e8d13ed8, type: 3}
     isCorrect: 0
   questionID: 

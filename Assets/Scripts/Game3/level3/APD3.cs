@@ -1,15 +1,22 @@
 using UnityEngine;
 using UnityEngine.UI;
 using System.Collections.Generic;
+using System.IO;
+using System;
 
 public class APD3 : MonoBehaviour
 {
     [Header("Questions")]
     public AUDIOQUESTION[] questions;
 
+    [Header("Level Info")]
+    public int levelNumber = 3;
+
     [Header("Audio")]
     public AudioSource audioSource;
     public Button playAudioButton;
+    public Button slowAudioButton;
+    [Range(0.5f, 1.0f)] public float slowPitch = 0.75f;
 
     [Header("Answer Buttons")]
     public Button[] answerButtons = new Button[3];
@@ -21,14 +28,29 @@ public class APD3 : MonoBehaviour
     public Button nextButtonCorrect;
     public Button nextButtonIncorrect;
 
+    [Header("Optional UI")]
+    public Text statsText;
+    public Text rlDecisionText;
+
     [Header("Game Settings")]
     public int firstGameQuestions = 20;
     public int nextGameQuestions = 10;
 
+    [Header("JSON File Names")]
+    public string rawJsonFileName = "APD3_AllRounds.json";
+    public string averagesJsonFileName = "APD3_BlockAverages.json";
+
+    [Header("RL Integration")]
+    public string qTableFileName = "qtable_g3l3.json";
+
+    public bool proceedToNextLevel = false;
+    public DifficultyG3L3 rlChosenAction = DifficultyG3L3.Hard;
+
     private AUDIOQUESTION currentQuestion;
     private List<AUDIOChoice> shuffledChoices = new List<AUDIOChoice>();
 
-    private HashSet<int> usedQuestions = new HashSet<int>();
+    private List<int> gameQuestionPool = new List<int>();
+    private int poolIndex = 0;
 
     private int gameNumber = 1;
     private int questionLimit;
@@ -37,113 +59,399 @@ public class APD3 : MonoBehaviour
     private int wins = 0;
     private int losses = 0;
 
+    private int currentQuestionIndex = -1;
+    private int overallQuestionCounter = 0;
+
+    private float attemptStartTime;
+
+    private int roundTries = 0;
+    private int roundHints = 0;
+    private int roundMistakes = 0;
+
+    private string rawJsonPath;
+    private string averagesJsonPath;
+    private string qTablePath;
+
+    private const int BLOCK_SIZE = 10;
+    private int globalBlockIndex = 0;
+
+    [System.Serializable]
+    private class RoundRecord
+    {
+        public int level;
+        public int gameNumber;
+        public int overallQuestionNumber;
+        public int roundNumber;
+        public string questionID;
+
+        public float timeSeconds;
+
+        public int mistakes;
+        public int tries;
+        public int hints;
+
+        public bool winThisRound;
+    }
+
+    [System.Serializable]
+    private class RoundsWrapper
+    {
+        public List<RoundRecord> rounds = new List<RoundRecord>();
+    }
+
+    private RoundsWrapper allRoundsData = new RoundsWrapper();
+
+    [System.Serializable]
+    private class BlockAvg
+    {
+        public int index;
+        public int level;
+        public float avgMistakes;
+        public float avgTries;
+        public float avgHints;
+    }
+
+    [System.Serializable]
+    private class BlocksQueueWrapper
+    {
+        public BlockAvg previous;
+        public BlockAvg current;
+    }
+
+    private BlocksQueueWrapper blocksQueue = new BlocksQueueWrapper();
+
     void Start()
     {
-        playAudioButton.onClick.AddListener(PlayAudio);
+        rawJsonPath = Path.Combine(Application.persistentDataPath, rawJsonFileName);
+        averagesJsonPath = Path.Combine(Application.persistentDataPath, averagesJsonFileName);
+        qTablePath = Path.Combine(Application.persistentDataPath, qTableFileName);
 
-        answerButtons[0].onClick.AddListener(() => SelectAnswer(0));
-        answerButtons[1].onClick.AddListener(() => SelectAnswer(1));
-        answerButtons[2].onClick.AddListener(() => SelectAnswer(2));
+        ResetJsonFiles();   // 🔴 deletes old json every new game
 
-        nextButtonCorrect.onClick.AddListener(NextQuestion);
-        nextButtonIncorrect.onClick.AddListener(NextQuestion);
+        LoadRawJson();
+        LoadAveragesJson();
 
-        correctPopup.SetActive(false);
-        incorrectPopup.SetActive(false);
+        if (playAudioButton != null)
+            playAudioButton.onClick.AddListener(PlayNormalAudio);
+
+        if (slowAudioButton != null)
+            slowAudioButton.onClick.AddListener(PlaySlowAudio);
+
+        if (answerButtons.Length > 0 && answerButtons[0] != null)
+            answerButtons[0].onClick.AddListener(() => SelectAnswer(0));
+
+        if (answerButtons.Length > 1 && answerButtons[1] != null)
+            answerButtons[1].onClick.AddListener(() => SelectAnswer(1));
+
+        if (answerButtons.Length > 2 && answerButtons[2] != null)
+            answerButtons[2].onClick.AddListener(() => SelectAnswer(2));
+
+        if (nextButtonCorrect != null)
+            nextButtonCorrect.onClick.AddListener(NextQuestion);
+
+        if (nextButtonIncorrect != null)
+            nextButtonIncorrect.onClick.AddListener(RetryCurrentQuestion);
+
+        if (correctPopup != null)
+            correctPopup.SetActive(false);
+
+        if (incorrectPopup != null)
+            incorrectPopup.SetActive(false);
+
+        Debug.Log("Persistent Data Path: " + Application.persistentDataPath);
 
         StartGame(true);
+    }
+
+    void ResetJsonFiles()
+    {
+        try
+        {
+            if (File.Exists(rawJsonPath))
+                File.Delete(rawJsonPath);
+
+            if (File.Exists(averagesJsonPath))
+                File.Delete(averagesJsonPath);
+
+            Debug.Log("Old JSON files deleted. New session started.");
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning("Failed to delete JSON files: " + e.Message);
+        }
     }
 
     void StartGame(bool firstGame)
     {
         questionsCompleted = 0;
-        usedQuestions.Clear();
-
         questionLimit = firstGame ? firstGameQuestions : nextGameQuestions;
 
+        BuildNewGamePool();
         LoadQuestion();
+        UpdateStatsUI();
+    }
+
+    void BuildNewGamePool()
+    {
+        gameQuestionPool.Clear();
+        poolIndex = 0;
+
+        for (int i = 0; i < questions.Length; i++)
+            gameQuestionPool.Add(i);
+
+        for (int i = 0; i < gameQuestionPool.Count; i++)
+        {
+            int j = UnityEngine.Random.Range(i, gameQuestionPool.Count);
+            int temp = gameQuestionPool[i];
+            gameQuestionPool[i] = gameQuestionPool[j];
+            gameQuestionPool[j] = temp;
+        }
+    }
+
+    int GetNextQuestionIndexNoRepeat()
+    {
+        if (questions == null || questions.Length == 0)
+            return -1;
+
+        if (poolIndex >= gameQuestionPool.Count)
+            BuildNewGamePool();
+
+        return gameQuestionPool[poolIndex++];
     }
 
     void LoadQuestion()
     {
-        correctPopup.SetActive(false);
-        incorrectPopup.SetActive(false);
+        if (correctPopup != null)
+            correctPopup.SetActive(false);
 
-        int index = GetUnusedQuestion();
+        if (incorrectPopup != null)
+            incorrectPopup.SetActive(false);
+
+        int index = GetNextQuestionIndexNoRepeat();
+        if (index < 0)
+            return;
+
+        currentQuestionIndex = index;
         currentQuestion = questions[index];
 
         shuffledChoices = new List<AUDIOChoice>(currentQuestion.choices);
         ShuffleChoices(shuffledChoices);
 
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < answerImages.Length && i < shuffledChoices.Count; i++)
         {
-            answerImages[i].sprite = shuffledChoices[i].picture;
+            if (answerImages[i] != null)
+                answerImages[i].sprite = shuffledChoices[i].picture;
         }
-    }
 
-    int GetUnusedQuestion()
-    {
-        int index;
-
-        do
-        {
-            index = Random.Range(0, questions.Length);
-        }
-        while (usedQuestions.Contains(index));
-
-        usedQuestions.Add(index);
-        return index;
+        attemptStartTime = Time.time;
+        roundTries = 0;
+        roundHints = 0;
+        roundMistakes = 0;
     }
 
     void ShuffleChoices(List<AUDIOChoice> list)
     {
         for (int i = 0; i < list.Count; i++)
         {
-            int randomIndex = Random.Range(i, list.Count);
-
+            int randomIndex = UnityEngine.Random.Range(i, list.Count);
             AUDIOChoice temp = list[i];
             list[i] = list[randomIndex];
             list[randomIndex] = temp;
         }
     }
 
-    void PlayAudio()
+    void PlayNormalAudio()
     {
         if (currentQuestion == null) return;
 
+        roundTries++;
+
         audioSource.Stop();
+        audioSource.pitch = 1f;
+        audioSource.clip = currentQuestion.audioClip;
+        audioSource.Play();
+    }
+
+    void PlaySlowAudio()
+    {
+        if (currentQuestion == null) return;
+
+        roundTries++;
+        roundHints++;
+
+        audioSource.Stop();
+        audioSource.pitch = slowPitch;
         audioSource.clip = currentQuestion.audioClip;
         audioSource.Play();
     }
 
     void SelectAnswer(int index)
     {
-        questionsCompleted++;
+        if (currentQuestion == null) return;
 
+        float roundTime = Time.time - attemptStartTime;
         bool correct = shuffledChoices[index].isCorrect;
+
+        roundTries++;
 
         if (correct)
         {
+            questionsCompleted++;
+            overallQuestionCounter++;
             wins++;
-            correctPopup.SetActive(true);
+
+            SaveRoundRecord(true, roundTime);
+
+            if (correctPopup != null)
+                correctPopup.SetActive(true);
+
+            UpdateStatsUI();
         }
         else
         {
             losses++;
-            incorrectPopup.SetActive(true);
+            roundMistakes++;
+
+            if (incorrectPopup != null)
+                incorrectPopup.SetActive(true);
+
+            UpdateStatsUI();
         }
+    }
+
+    void RetryCurrentQuestion()
+    {
+        incorrectPopup.SetActive(false);
+        correctPopup.SetActive(false);
+        attemptStartTime = Time.time;
     }
 
     void NextQuestion()
     {
         if (questionsCompleted >= questionLimit)
         {
-            gameNumber++;
+            RunRLDecisionAfterGame();
 
-            StartGame(false); // next games are 10 questions
-            return;
+            if (proceedToNextLevel)
+            {
+                Debug.Log("Child should proceed to next level");
+                return;
+            }
+            else
+            {
+                gameNumber++;
+                StartGame(false);
+                return;
+            }
         }
 
         LoadQuestion();
+    }
+
+    void RunRLDecisionAfterGame()
+    {
+        RLDecisionResultG3L3 result =
+            ProgramG3L3.EvaluateFromAveragesJson(
+                averagesJsonPath,
+                qTablePath,
+                DifficultyG3L3.Hard
+            );
+
+        proceedToNextLevel = result.ShouldProceedToNextLevel;
+        rlChosenAction = result.ChosenAction;
+    }
+
+    void SaveRoundRecord(bool correct, float roundTime)
+    {
+        RoundRecord newRecord = new RoundRecord();
+
+        newRecord.level = levelNumber;
+        newRecord.gameNumber = gameNumber;
+        newRecord.overallQuestionNumber = overallQuestionCounter;
+        newRecord.roundNumber = questionsCompleted;
+        newRecord.questionID = currentQuestion.questionID;
+
+        newRecord.timeSeconds = roundTime;
+        newRecord.mistakes = roundMistakes;
+        newRecord.tries = roundTries;
+        newRecord.hints = roundHints;
+        newRecord.winThisRound = correct;
+
+        allRoundsData.rounds.Add(newRecord);
+        SaveRawJson();
+
+        if (allRoundsData.rounds.Count % BLOCK_SIZE == 0)
+        {
+            globalBlockIndex++;
+            BlockAvg newBlock =
+                ComputeLast10BlockAvg(globalBlockIndex, levelNumber);
+
+            PushNewBlock(newBlock);
+        }
+    }
+
+    void UpdateStatsUI()
+    {
+        if (statsText != null)
+            statsText.text = "Wins: " + wins + "\nLosses: " + losses;
+    }
+
+    void LoadRawJson()
+    {
+        allRoundsData = new RoundsWrapper();
+        SaveRawJson();
+    }
+
+    void SaveRawJson()
+    {
+        string json = JsonUtility.ToJson(allRoundsData, true);
+        File.WriteAllText(rawJsonPath, json);
+    }
+
+    void LoadAveragesJson()
+    {
+        blocksQueue = new BlocksQueueWrapper();
+        SaveAveragesJson();
+    }
+
+    void SaveAveragesJson()
+    {
+        string json = JsonUtility.ToJson(blocksQueue, true);
+        File.WriteAllText(averagesJsonPath, json);
+    }
+
+    BlockAvg ComputeLast10BlockAvg(int index, int level)
+    {
+        int count = Mathf.Min(BLOCK_SIZE, allRoundsData.rounds.Count);
+        int start = allRoundsData.rounds.Count - count;
+
+        float sumMistakes = 0f;
+        float sumTries = 0f;
+        float sumHints = 0f;
+
+        for (int i = start; i < allRoundsData.rounds.Count; i++)
+        {
+            sumMistakes += allRoundsData.rounds[i].mistakes;
+            sumTries += allRoundsData.rounds[i].tries;
+            sumHints += allRoundsData.rounds[i].hints;
+        }
+
+        BlockAvg block = new BlockAvg();
+
+        block.index = index;
+        block.level = level;
+        block.avgMistakes = sumMistakes / count;
+        block.avgTries = sumTries / count;
+        block.avgHints = sumHints / count;
+
+        return block;
+    }
+
+    void PushNewBlock(BlockAvg newBlock)
+    {
+        blocksQueue.previous = blocksQueue.current;
+        blocksQueue.current = newBlock;
+
+        SaveAveragesJson();
     }
 }

@@ -3,13 +3,12 @@ using UnityEngine;
 using UnityEngine.UI;
 using System;
 using System.IO;
-// using UnityEngine.SceneManagement; // uncomment later when you actually want to load next level
+using UnityEngine.SceneManagement; 
 
 public class APDGameManager : MonoBehaviour
 {
     // ===========================
-    // ADDED: Game-ended event hook for RL (NO RL logic here)
-    // WHY: You said you don't want RL inside the GameManager; this lets an external RLRunner listen.
+    // Game-ended event hook for RL
     // ===========================
     public static event Action<string, int> OnGameEnded; // (jsonPath, currentLevel)
 
@@ -38,37 +37,38 @@ public class APDGameManager : MonoBehaviour
     [Header("End Popup")]
     public GameObject endPopup;
     public Text endText;
-    public Button nextGameButton;      // assign in Inspector
-    public Button nextLevelButton;     // assign in Inspector
+    public Button nextGameButton;
+    public Button nextLevelButton;
 
     [Header("RL Gate (Next Level)")]
-    public bool rlAllowsNextLevel = false;     // you will set later
-    public string nextLevelSceneName = "Level2"; // optional for later
-    public int levelNumber = 1; // set 1 in level 1 scene, 2 in level 2 scene, etc.
+    public bool rlAllowsNextLevel = false;
+    public string nextLevelSceneName = "Level2";
+    public int levelNumber = 1;
 
     [Header("Game Length")]
-    public int firstGameQuestions = 20;   // Level 1 first game
-    public int nextGamesQuestions = 10;   // Game 2, Game 3, ...
-[Header("RL Decision UI")]
-public Text decisionText;  // ADDED: shows "Repeat Level" or "Next Level"
+    public int firstGameQuestions = 20;
+    public int nextGamesQuestions = 10;
+
+    [Header("RL Decision UI")]
+    public Text decisionText;
 
     private bool gameEnded = false;
 
     private AudioQuestion current;
-    private List<AudioQuestion> currentChoices = new();
+    private List<AudioQuestion> currentChoices = new List<AudioQuestion>();
 
     // --- No repeats per game ---
-    private List<AudioQuestion> gameQuestionPool = new();
+    private List<AudioQuestion> gameQuestionPool = new List<AudioQuestion>();
     private int poolIndex = 0;
 
     // --- Game counters ---
     private int currentGameNumber = 1;
     private int currentGameQuestions;
-    private int completedRoundsInGame = 0; // counts ONLY completed rounds (correct answers)
+    private int completedRoundsInGame = 0;
 
-    // ---- Session Summary Analytics (optional / keep) ----
+    // ---- Session Summary Analytics ----
     private float totalTimeLevel1 = 0f;
-    private int gamesPlayedLevel1 = 0;   // NOTE: this counts attempts in your current logic
+    private int gamesPlayedLevel1 = 0;
     private int winsLevel1 = 0;
     private int lossesLevel1 = 0;
     private int audioButtonPresses = 0;
@@ -105,22 +105,22 @@ public Text decisionText;  // ADDED: shows "Repeat Level" or "Next Level"
     private int roundSlowClicks;
 
     // ===========================
-    // 10-round block queue JSON (previous + current)
+    // 10-round block queue JSON
     // ===========================
     private const int BLOCK_SIZE = 10;
 
-    private int completedRoundsForBlocks = 0; // counts completed rounds since app start (resets if you reset)
+    private int completedRoundsForBlocks = 0;
     private int globalBlockIndex = 0;
     private string blocksQueuePath;
 
     [System.Serializable]
     private class BlockAvg
     {
-        public int index;   // 1,2,3,...
+        public int index;
         public int level;
         public float avgMistakes;
-        public float avgAudioClicks; // normal + slow
-        public float avgHints;       // slow only
+        public float avgAudioClicks;
+        public float avgHints;
     }
 
     [System.Serializable]
@@ -134,13 +134,9 @@ public Text decisionText;  // ADDED: shows "Repeat Level" or "Next Level"
 
     void Start()
     {
-        // Paths
         blocksQueuePath = Path.Combine(Application.persistentDataPath, "level_blocks_queue.json");
 
-        // Load queue if exists (so index continues)
         LoadBlocksQueueFromFile();
-
-        // Buttons
 
         if (playButton) playButton.onClick.AddListener(PlayNormal);
         if (slowButton) slowButton.onClick.AddListener(PlaySlow);
@@ -151,17 +147,17 @@ public Text decisionText;  // ADDED: shows "Repeat Level" or "Next Level"
         if (nextGameButton) nextGameButton.onClick.AddListener(StartNextGame);
         if (nextLevelButton) nextLevelButton.onClick.AddListener(GoToNextLevel);
 
-        // Initial popup states
         if (correctPopup) correctPopup.SetActive(false);
         if (incorrectPopup) incorrectPopup.SetActive(false);
         if (endPopup) endPopup.SetActive(false);
 
-        // Game 1 length
+        if (nextGameButton) nextGameButton.gameObject.SetActive(false);
+        if (nextLevelButton) nextLevelButton.gameObject.SetActive(false);
+
         currentGameQuestions = firstGameQuestions;
         completedRoundsInGame = 0;
         gameEnded = false;
 
-        // Build a fresh non-repeating pool for this game
         BuildNewGamePool();
 
         Debug.Log("Save path: " + Application.persistentDataPath);
@@ -170,9 +166,6 @@ public Text decisionText;  // ADDED: shows "Repeat Level" or "Next Level"
         PrepareNewRound();
     }
 
-    // -------------------------
-    // No-repeat pool per game
-    // -------------------------
     void BuildNewGamePool()
     {
         gameQuestionPool.Clear();
@@ -180,15 +173,15 @@ public Text decisionText;  // ADDED: shows "Repeat Level" or "Next Level"
 
         if (questions == null || questions.Length == 0) return;
 
-        // Copy all questions
         for (int i = 0; i < questions.Length; i++)
             gameQuestionPool.Add(questions[i]);
 
-        // Shuffle (Fisher-Yates)
         for (int i = 0; i < gameQuestionPool.Count; i++)
         {
             int j = UnityEngine.Random.Range(i, gameQuestionPool.Count);
-            (gameQuestionPool[i], gameQuestionPool[j]) = (gameQuestionPool[j], gameQuestionPool[i]);
+            AudioQuestion temp = gameQuestionPool[i];
+            gameQuestionPool[i] = gameQuestionPool[j];
+            gameQuestionPool[j] = temp;
         }
     }
 
@@ -196,8 +189,6 @@ public Text decisionText;  // ADDED: shows "Repeat Level" or "Next Level"
     {
         if (gameQuestionPool.Count == 0) return null;
 
-        // If game asks for more questions than available, we will reshuffle and continue.
-        // (This avoids crashes; but ideally have enough questions >= currentGameQuestions)
         if (poolIndex >= gameQuestionPool.Count)
         {
             BuildNewGamePool();
@@ -206,9 +197,6 @@ public Text decisionText;  // ADDED: shows "Repeat Level" or "Next Level"
         return gameQuestionPool[poolIndex++];
     }
 
-    // -------------------------
-    // Round flow
-    // -------------------------
     void OnNextPressed()
     {
         if (correctPopup) correctPopup.SetActive(false);
@@ -220,7 +208,6 @@ public Text decisionText;  // ADDED: shows "Repeat Level" or "Next Level"
     {
         if (gameEnded) return;
 
-        // Stop when we finish this game's questions (completed rounds only)
         if (completedRoundsInGame >= currentGameQuestions)
         {
             EndGame();
@@ -240,22 +227,22 @@ public Text decisionText;  // ADDED: shows "Repeat Level" or "Next Level"
         current = GetNextQuestionNoRepeat();
         if (current == null) return;
 
-        // Build choices (current + random others)
         currentChoices.Clear();
         currentChoices.Add(current);
 
         while (currentChoices.Count < choicesCount && currentChoices.Count < questions.Length)
         {
-            var candidate = questions[UnityEngine.Random.Range(0, questions.Length)];
+            AudioQuestion candidate = questions[UnityEngine.Random.Range(0, questions.Length)];
             if (!currentChoices.Contains(candidate))
                 currentChoices.Add(candidate);
         }
 
-        // Shuffle choices
         for (int i = 0; i < currentChoices.Count; i++)
         {
             int j = UnityEngine.Random.Range(i, currentChoices.Count);
-            (currentChoices[i], currentChoices[j]) = (currentChoices[j], currentChoices[i]);
+            AudioQuestion temp = currentChoices[i];
+            currentChoices[i] = currentChoices[j];
+            currentChoices[j] = temp;
         }
 
         RenderCurrentRound();
@@ -268,14 +255,13 @@ public Text decisionText;  // ADDED: shows "Repeat Level" or "Next Level"
         float attemptDuration = Time.time - attemptStartTime;
         roundTotalTime += attemptDuration;
 
-        // keeps your old "per attempt" totals
         totalTimeLevel1 += attemptDuration;
         gamesPlayedLevel1++;
 
         if (correct)
         {
             winsLevel1++;
-            completedRoundsInGame++; // ✅ this is what ends the game
+            completedRoundsInGame++;
 
             roundRecords.Add(new RoundRecord
             {
@@ -287,7 +273,6 @@ public Text decisionText;  // ADDED: shows "Repeat Level" or "Next Level"
                 winThisRound = (roundMistakes == 0)
             });
 
-            // ✅ Queue JSON update every 10 completed rounds
             completedRoundsForBlocks++;
             if (completedRoundsForBlocks % BLOCK_SIZE == 0)
             {
@@ -300,7 +285,6 @@ public Text decisionText;  // ADDED: shows "Repeat Level" or "Next Level"
 
             if (incorrectPopup) incorrectPopup.SetActive(false);
 
-            // If game ends now -> show end popup (not correct popup)
             if (completedRoundsInGame >= currentGameQuestions)
             {
                 EndGame();
@@ -318,14 +302,10 @@ public Text decisionText;  // ADDED: shows "Repeat Level" or "Next Level"
             if (correctPopup) correctPopup.SetActive(false);
             if (incorrectPopup) incorrectPopup.SetActive(true);
 
-            // next attempt in same round
             attemptStartTime = Time.time;
         }
     }
 
-    // -------------------------
-    // Audio clicks tracking
-    // -------------------------
     void PlayNormal()
     {
         audioButtonPresses++;
@@ -336,7 +316,7 @@ public Text decisionText;  // ADDED: shows "Repeat Level" or "Next Level"
     void PlaySlow()
     {
         audioButtonPresses++;
-        roundSlowClicks++; // hints
+        roundSlowClicks++;
         Play(current ? current.audioClip : null, slowPitch);
     }
 
@@ -350,103 +330,94 @@ public Text decisionText;  // ADDED: shows "Repeat Level" or "Next Level"
         audioSource.Play();
     }
 
-    // -------------------------
-    // End / Next Game / Next Level
-    // -------------------------
     void EndGame()
     {
         gameEnded = true;
 
-        // Disable gameplay UI
         if (playButton) playButton.interactable = false;
         if (slowButton) slowButton.interactable = false;
 
         if (answerButtons != null)
+        {
             foreach (var b in answerButtons)
+            {
                 if (b != null) b.gameObject.SetActive(false);
+            }
+        }
 
         if (correctPopup) correctPopup.SetActive(false);
         if (incorrectPopup) incorrectPopup.SetActive(false);
 
-        // Show end popup
         if (endPopup) endPopup.SetActive(true);
 
-        // ===========================
-        // ADDED: lock Next Level until RL answers
-        // WHY: RL may allow/deny next level, so we default to "locked" at end-game.
-        // ===========================
-        rlAllowsNextLevel = false; // ADDED: reset lock at game end
-        if (nextLevelButton) nextLevelButton.interactable = false; // ADDED: locked until RL result
-        if (nextGameButton) nextGameButton.interactable = true;    // keep replay/next-game available
+        rlAllowsNextLevel = false;
+
+        // hide both until RL sends result
+        if (nextGameButton) nextGameButton.gameObject.SetActive(false);
+        if (nextLevelButton) nextLevelButton.gameObject.SetActive(false);
+
+        if (decisionText) decisionText.text = "";
 
         if (endText)
         {
             endText.text =
-                $"Game {currentGameNumber} finished!\n" +
-                $"Completed: {completedRoundsInGame}/{currentGameQuestions}\n" +
-                $"Wins: {winsLevel1}\nLosses: {lossesLevel1}\n" +
-                $"Audio clicks: {audioButtonPresses}\n\n" +
-                "Waiting for RL recommendation..."; // ADDED: show status
+                "Game " + currentGameNumber + " finished!\n" +
+                "Completed: " + completedRoundsInGame + "/" + currentGameQuestions + "\n" +
+                "Wins: " + winsLevel1 + "\n" +
+                "Losses: " + lossesLevel1 + "\n" +
+                "Audio clicks: " + audioButtonPresses + "\n\n" +
+                "Waiting for RL recommendation...";
         }
 
-        // ===========================
-        // ADDED: trigger RL (external listener reads JSON + returns recommendation)
-        // WHY: This is the ONLY RL interaction from GameManager (no RL logic here).
-        // ===========================
         OnGameEnded?.Invoke(blocksQueuePath, levelNumber);
 
-        Debug.Log($"Game {currentGameNumber} ended.");
+        Debug.Log("Game " + currentGameNumber + " ended.");
     }
 
-    // ===========================
-    // ADDED: called by RLRunner after it reads JSON and decides next level
-    // WHY: This is how RL "sends back" the result to the UI.
-    // ===========================
     public void ApplyRLResult(int recommendedLevel, bool allowNextLevel, string reason)
-{
-    // Always allow replay
-    if (nextGameButton != null)
-        nextGameButton.gameObject.SetActive(true);
-
-    if (allowNextLevel)
     {
-        // Show next level button
-        if (nextLevelButton != null)
-            nextLevelButton.gameObject.SetActive(true);
+        rlAllowsNextLevel = allowNextLevel;
 
-        if (decisionText != null)
-            decisionText.text = "Next Level Unlocked!";
+        if (allowNextLevel)
+        {
+            // RL says proceed -> show only Next Level
+            if (nextGameButton != null)
+                nextGameButton.gameObject.SetActive(false);
+
+            if (nextLevelButton != null)
+                nextLevelButton.gameObject.SetActive(true);
+
+            if (decisionText != null)
+                decisionText.text = "Next Level Unlocked!";
+        }
+        else
+        {
+            // RL says repeat -> show only Next Game
+            if (nextGameButton != null)
+                nextGameButton.gameObject.SetActive(true);
+
+            if (nextLevelButton != null)
+                nextLevelButton.gameObject.SetActive(false);
+
+            if (decisionText != null)
+                decisionText.text = "Repeat Level";
+        }
+
+        if (endText != null)
+        {
+            endText.text =
+                "RL Decision: Level " + recommendedLevel +
+                "\n" + reason;
+        }
     }
-    else
-    {
-        // Hide next level button
-        if (nextLevelButton != null)
-            nextLevelButton.gameObject.SetActive(false);
-
-        if (decisionText != null)
-            decisionText.text = "Repeat Level";
-    }
-
-    // Optional: show RL debug info
-    if (endText != null)
-    {
-        endText.text =
-            $"RL Decision: Level {recommendedLevel}\n" ;
-        
-    }
-}
-
 
     void StartNextGame()
     {
-        // Hide end popup
         if (endPopup) endPopup.SetActive(false);
 
-        // Move to next game (Game 2, Game 3, ...) => 10 questions
         currentGameNumber++;
         currentGameQuestions = nextGamesQuestions;
 
-        // Reset per-game counters
         completedRoundsInGame = 0;
         roundNumber = 0;
         roundRecords.Clear();
@@ -457,22 +428,29 @@ public Text decisionText;  // ADDED: shows "Repeat Level" or "Next Level"
         lossesLevel1 = 0;
         audioButtonPresses = 0;
 
-        // Re-enable gameplay UI
         gameEnded = false;
+        rlAllowsNextLevel = false;
 
         if (playButton) playButton.interactable = true;
         if (slowButton) slowButton.interactable = true;
 
         if (answerButtons != null)
+        {
             foreach (var b in answerButtons)
+            {
                 if (b != null) b.gameObject.SetActive(true);
+            }
+        }
 
         if (correctPopup) correctPopup.SetActive(false);
         if (incorrectPopup) incorrectPopup.SetActive(false);
 
-        // ✅ New non-repeating pool for this game
-        BuildNewGamePool();
+        if (nextGameButton) nextGameButton.gameObject.SetActive(false);
+        if (nextLevelButton) nextLevelButton.gameObject.SetActive(false);
 
+        if (decisionText) decisionText.text = "";
+
+        BuildNewGamePool();
         PrepareNewRound();
     }
 
@@ -484,18 +462,14 @@ public Text decisionText;  // ADDED: shows "Repeat Level" or "Next Level"
             return;
         }
 
-        // Later when you're ready:
-        // SceneManager.LoadScene(nextLevelSceneName);
+        SceneManager.LoadScene(nextLevelSceneName);
         Debug.Log("RL allowed next level, but scene load is not enabled yet.");
     }
 
-    // -------------------------
-    // UI helpers
-    // -------------------------
     void UpdateStatsUI()
     {
         if (statsText != null)
-            statsText.text = $"Wins: {winsLevel1}\nLosses: {lossesLevel1}";
+            statsText.text = "Wins: " + winsLevel1 + "\nLosses: " + lossesLevel1;
     }
 
     void OnRetryPressed()
@@ -519,9 +493,6 @@ public Text decisionText;  // ADDED: shows "Repeat Level" or "Next Level"
         }
     }
 
-    // ===========================
-    // Queue JSON logic (previous/current blocks)
-    // ===========================
     void LoadBlocksQueueFromFile()
     {
         if (!File.Exists(blocksQueuePath)) return;
@@ -531,7 +502,7 @@ public Text decisionText;  // ADDED: shows "Repeat Level" or "Next Level"
             string json = File.ReadAllText(blocksQueuePath);
             if (string.IsNullOrWhiteSpace(json)) return;
 
-            var loaded = JsonUtility.FromJson<BlocksQueueWrapper>(json);
+            BlocksQueueWrapper loaded = JsonUtility.FromJson<BlocksQueueWrapper>(json);
             if (loaded != null)
             {
                 blocksQueue = loaded;
@@ -593,6 +564,6 @@ public Text decisionText;  // ADDED: shows "Repeat Level" or "Next Level"
         blocksQueue.current = newBlock;
         SaveBlocksQueueToFile();
 
-        Debug.Log($"Pushed block index {newBlock.index} (level {newBlock.level}).");
+        Debug.Log("Pushed block index " + newBlock.index + " (level " + newBlock.level + ").");
     }
 }
