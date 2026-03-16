@@ -1,20 +1,27 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
+using UnityEngine;
+
+[Serializable]
+public class QEntryListWrapper_game1
+{
+    public List<QEntry_game1> entries = new List<QEntry_game1>();
+}
 
 public class QLearningAgent_game1
 {
     private Dictionary<(Difficulty_game1, int, int, Difficulty_game1), float> Q =
         new Dictionary<(Difficulty_game1, int, int, Difficulty_game1), float>();
 
-    private Random rng = new Random();
+    private System.Random rng = new System.Random();
 
-    // Hyperparameters
-    private float alpha        = 0.1f;
-    private float gamma        = 0f;        // Discount factor is 0 coz we wanna priptize immediate rewards
-    public  float epsilon      = 1.0f;      // start fully random
-    private float epsilonDecay = 0.99f;     // decay per episode
-    private float minEpsilon   = 0.05f;
+    private float alpha = 0.1f;
+    private float gamma = 0f;
+    public float epsilon = 1.0f;
+    private float epsilonDecay = 0.99f;
+    private float minEpsilon = 0.05f;
 
     private Difficulty_game1[] actions =
     {
@@ -23,7 +30,6 @@ public class QLearningAgent_game1
         Difficulty_game1.Hard
     };
 
-    // ===== DISCRETIZE METRICS =====
     public int MistakesBucket(float numOfMistakes)
     {
         if (numOfMistakes < 2f) return 2;
@@ -38,30 +44,24 @@ public class QLearningAgent_game1
         else return 0;
     }
 
-    // ===== EPSIOELN-GREEDY ACTION SELECTION =====
     public Difficulty_game1 ChooseAction((Difficulty_game1, int, int) state)
     {
         if (rng.NextDouble() < epsilon)
             return actions[rng.Next(actions.Length)];
 
-        return actions
-            .OrderByDescending(a => GetQ(state, a))
-            .First();
+        return actions.OrderByDescending(a => GetQ(state, a)).First();
     }
 
-    // ===== RANDOM ACTION SELECTION =====
     public Difficulty_game1 ChooseRandomAction()
     {
         return actions[rng.Next(actions.Length)];
     }
 
-    // ===== GREEDY ACTION SELECTION =====
     public Difficulty_game1 ChooseGreedyAction()
     {
         return actions[2];
     }
 
-    // ===== Q UPDATE =====
     public void UpdateQ(
         (Difficulty_game1, int, int) state,
         Difficulty_game1 action,
@@ -80,31 +80,49 @@ public class QLearningAgent_game1
         return Q.TryGetValue((state.Item1, state.Item2, state.Item3, action), out float val) ? val : 0f;
     }
 
-    // ===== DECAY EPSILON =====
     public void DecayEpsilon()
     {
         epsilon = Math.Max(minEpsilon, epsilon * epsilonDecay);
     }
 
-    public void PrintQTable()
+    public void SaveQTable(string path)
     {
-        Console.WriteLine("---- Q TABLE (ORDERED) ----");
+        QEntryListWrapper_game1 wrapper = new QEntryListWrapper_game1();
 
-        var ordered = Q
-            .OrderBy(kvp => kvp.Key.Item1)   // Difficulty
-            .ThenBy(kvp => kvp.Key.Item2)    // Mistakes bucket
-            .ThenBy(kvp => kvp.Key.Item3)    // Time bucket
-            .ThenBy(kvp => kvp.Key.Item4);   // Action
-
-        foreach (var kvp in ordered)
+        foreach (var kv in Q)
         {
-            var (difficulty, acc, time, action) = kvp.Key;
-            Console.WriteLine(
-                $"State ({difficulty},{acc},{time}) | Action {action} => Q={kvp.Value:F3}"
-            );
+            var (difficulty, mistakes, times, action) = kv.Key;
+
+            wrapper.entries.Add(new QEntry_game1
+            {
+                Difficulty = difficulty,
+                MistakesBucket = mistakes,
+                TimeBucket = times,
+                Action = action,
+                Value = kv.Value
+            });
         }
 
-        Console.WriteLine("---------------------------");
+        string json = JsonUtility.ToJson(wrapper, true);
+        File.WriteAllText(path, json);
     }
 
+    public void LoadQTable(string path)
+    {
+        if (!File.Exists(path))
+            return;
+
+        string json = File.ReadAllText(path);
+        QEntryListWrapper_game1 wrapper = JsonUtility.FromJson<QEntryListWrapper_game1>(json);
+
+        if (wrapper == null || wrapper.entries == null)
+            return;
+
+        Q.Clear();
+
+        foreach (var entry in wrapper.entries)
+        {
+            Q[(entry.Difficulty, entry.MistakesBucket, entry.TimeBucket, entry.Action)] = entry.Value;
+        }
+    }
 }

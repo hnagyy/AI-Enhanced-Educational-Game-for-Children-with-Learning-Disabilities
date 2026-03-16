@@ -1,3 +1,4 @@
+using System.IO;
 using UnityEngine;
 
 public class RLManager_Game1 : MonoBehaviour
@@ -5,58 +6,71 @@ public class RLManager_Game1 : MonoBehaviour
     public static RLManager_Game1 Instance;
 
     private QLearningAgent_game1 agent;
-    private Persona_game1 persona;
 
     public Difficulty_game1 CurrentDifficulty = Difficulty_game1.Easy;
 
-    private void Awake()
+    private Difficulty_game1 previousDifficulty;
+
+    private string jsonPath;
+
+    void Awake()
     {
         if (Instance == null)
-        {
             Instance = this;
-        }
         else
-        {
             Destroy(gameObject);
-            return;
-        }
 
         agent = new QLearningAgent_game1();
-        persona = new Persona_game1(Difficulty_game1.Easy, PersonaType_game1.Bad);
+
+        jsonPath = Path.Combine(Application.persistentDataPath, "player_metrics_game1.json");
+
+        previousDifficulty = CurrentDifficulty;
     }
 
-    public Difficulty_game1 ProcessEpisode(float mistakes, float timeTaken)
+    public void UpdateMetricsJSON(int mistakes, float elapsedTime, int inputs)
     {
-        int mistakesBucket = agent.MistakesBucket(persona.AvgMistakes);
-        int timeBucket = agent.TimeBucket(persona.AvgTimeTaken);
+        RLStateData data = new RLStateData();
 
-        var state = (CurrentDifficulty, mistakesBucket, timeBucket);
+        data.mistakes = mistakes;
+        data.elapsedTime = elapsedTime;
+        data.inputs = inputs;
+        data.currentDifficulty = CurrentDifficulty.ToString();
 
-        persona.Difficulty = CurrentDifficulty;
+        string json = JsonUtility.ToJson(data, true);
 
-        // use the existing simulation method
-        persona.SimulateGame();
-
-        float reward = persona.GetReward();
-
-        Difficulty_game1 action = agent.ChooseAction(state);
-
-        mistakesBucket = agent.MistakesBucket(persona.AvgMistakes);
-        timeBucket = agent.TimeBucket(persona.AvgTimeTaken);
-
-        var nextState = (persona.Difficulty, mistakesBucket, timeBucket);
-
-        agent.UpdateQ(state, action, reward, nextState);
-
-        agent.DecayEpsilon();
-
-        CurrentDifficulty = action;
-
-        Debug.Log(
-            "RL_Game1 -> Reward: " + reward +
-            " | Next Difficulty: " + CurrentDifficulty
-        );
-
-        return CurrentDifficulty;
+        File.WriteAllText(jsonPath, json);
     }
+
+    public Difficulty_game1 ProcessEpisode(int mistakes, float timeTaken)
+    {
+        // Save old difficulty
+        previousDifficulty = CurrentDifficulty;
+
+        int mistakeBucket = agent.MistakesBucket(mistakes);
+        int timeBucket = agent.TimeBucket(timeTaken);
+
+        var state = (CurrentDifficulty, mistakeBucket, timeBucket);
+
+        Difficulty_game1 nextDifficulty = agent.ChooseAction(state);
+
+        CurrentDifficulty = nextDifficulty;
+
+        Debug.Log("RL Decision: " + previousDifficulty + " -> " + CurrentDifficulty);
+
+        return nextDifficulty;
+    }
+
+    public bool HasDifficultyChanged()
+    {
+        return previousDifficulty != CurrentDifficulty;
+    }
+}
+
+[System.Serializable]
+public class RLStateData
+{
+    public int mistakes;
+    public float elapsedTime;
+    public int inputs;
+    public string currentDifficulty;
 }

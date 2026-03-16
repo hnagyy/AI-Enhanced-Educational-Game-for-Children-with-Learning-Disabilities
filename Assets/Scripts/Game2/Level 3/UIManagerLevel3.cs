@@ -58,6 +58,10 @@ public class UIManagerLevel3 : MonoBehaviour
     public Sprite correctSprite;
     public Sprite wrongSprite;
 
+        //RL feedback
+    public GameObject levelDownPopup;
+    public Button levelDownButton, dontLevelDownButton;
+
     //for displaying progress bar
     public Image[] barIcons = new Image[5];
     public Sprite filledAxe;
@@ -235,6 +239,8 @@ public class UIManagerLevel3 : MonoBehaviour
     {
         milestonePanel.SetActive(true);
         milestonePanelImage.sprite=milestoneEmote; //sets the pop up image to the milestone
+
+        milestoneExitButton.onClick.RemoveAllListeners();
         milestoneExitButton.onClick.AddListener(CloseMilestonePopup); //closes popup on on click
     }
 
@@ -382,4 +388,20 @@ public class UIManagerLevel3 : MonoBehaviour
 
 
     }
+
+    public void RecommendLevelDown()
+    {
+        levelDownPopup.SetActive(true);
+       // levelDownButton.onClick.AddListener(LoadLevel2);
+        dontLevelDownButton.onClick.RemoveAllListeners();
+        dontLevelDownButton.onClick.AddListener(DeactivateLevelDownPopup); 
+
+    }
+
+    public void DeactivateLevelDownPopup()
+    {
+        levelDownPopup.SetActive(false);
+    }
+
+
 }

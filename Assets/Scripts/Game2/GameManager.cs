@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.IO;
 
 public class GameManager : MonoBehaviour
 {
@@ -7,8 +8,55 @@ public class GameManager : MonoBehaviour
     public int barCount=0; //tracks if the status of bar that goes up/down with correct/incorrect answer
     public int maxBarCount=5;
 
+    public int numberOfGames=0;
+    public int numberOfCorrect=0;
+    public float startTime;
+    public float timeTaken;
+
+    // JSON storage
+    private const int BLOCK_SIZE = 10;
+    private float totalTimeBlock = 0f;
+    private int gamesInBlock = 0;
+    private int correctInBlock = 0;
+    private int blockIndex = 0;
+
+private string jsonPath;
+
+    [System.Serializable]
+    public class BlockQueue
+    {
+        public GameBlock previous;
+        public GameBlock current;
+    }
+
+    private BlockQueue blockQueue = new BlockQueue();
+
+
+    private RLManagerGame2 rlManager;
+    private Difficulty currentDifficulty = Difficulty.Easy; // default
+    private Difficulty recommendedDifficulty;
+    private string persistentQTablePath;
+
     void Start()
     {
+        jsonPath = System.IO.Path.Combine(Application.persistentDataPath, "dyscalculia_game_blocks.json");
+        // Where the user’s live Q-table will be stored
+        persistentQTablePath = Path.Combine(Application.persistentDataPath, "qtable.json");
+
+        //Debug.Log("QTable path: " + persistentQTablePath);
+
+        // Path to pretrained Q-table in Assets
+        string defaultQTablePath = Path.Combine(Application.dataPath, "JsonGame2/pretrained_qtable.json");
+
+        // Copy pretrained Q-table on first run
+        if (!File.Exists(persistentQTablePath) && File.Exists(defaultQTablePath))
+        {
+            File.Copy(defaultQTablePath, persistentQTablePath);
+            Debug.Log("Copied pretrained Q-table to persistent path for first run.");
+        }
+
+        rlManager = new RLManagerGame2(persistentQTablePath);
+
         uiManager.InitializeUI();
         GenerateNewProblem();
     }
@@ -16,11 +64,15 @@ public class GameManager : MonoBehaviour
     //creates a visual problem and displays it to the screen
     void GenerateNewProblem()
     {
+        numberOfGames++;
+
        //update character/progress after result of previous problem
         uiManager.UpdateCharacter(barCount);
         uiManager.UpdateProgessBar(barCount);
 
         VisualComparisonProblem problem = new VisualComparisonProblem(1,5);
+
+        startTime=Time.time;//indicats when game starts
         uiManager.DisplayVisualComparisonProblem(problem, OnAnswerSelected);
     }
 
@@ -28,10 +80,19 @@ public class GameManager : MonoBehaviour
     void OnAnswerSelected(bool correct)
     {
         //feedbackManager.ShowFeedback(correct);
+        timeTaken=Time.time-startTime; //calculates time once an answer is selected
+        totalTimeBlock += timeTaken;
+        gamesInBlock++;
+
+        if (correct)
+        {
+            correctInBlock++;
+        }
 
         if (correct)
         {
             Debug.Log("Correct!");
+            numberOfCorrect++;
             
             barCount++; 
             if (barCount>=maxBarCount)
@@ -60,8 +121,51 @@ public class GameManager : MonoBehaviour
               // uiManager.UpdateProgessBar(barCount);
             }
         }
+       // Debug.Log($"game#:{numberOfGames}, numberOfCorrect:{numberOfCorrect}, timeTaken:{timeTaken}");
+
+        if (gamesInBlock >= BLOCK_SIZE)
+        {
+            SaveBlock();
+        }
+
         Invoke(nameof(GenerateNewProblem), 1f);
     }
+
+    void SaveBlock()
+    {
+        blockIndex++;
+
+        GameBlock newBlock = new GameBlock();
+        newBlock.blockNumber = blockIndex;
+        newBlock.gamesPlayed = gamesInBlock;
+        newBlock.correctAnswers = correctInBlock;
+        newBlock.averageTime = totalTimeBlock / gamesInBlock;
+
+        // Shift queue
+        blockQueue.previous = blockQueue.current;
+        blockQueue.current = newBlock;
+
+        // Save JSON
+        string json = JsonUtility.ToJson(blockQueue, true);
+        System.IO.File.WriteAllText(jsonPath, json);
+
+        Debug.Log("Saved block queue JSON: " + json);
+
+        // --- RL Integration ---
+        recommendedDifficulty = rlManager.RecommendNextDifficulty(newBlock, currentDifficulty);
+        Debug.Log("RL recommended next difficulty: " + currentDifficulty + "-->" + recommendedDifficulty);
+
+        // Reset counters for next block
+        gamesInBlock = 0;
+        totalTimeBlock = 0f;
+        correctInBlock = 0;
+
+        if (recommendedDifficulty==Difficulty.Medium || recommendedDifficulty == Difficulty.Hard)
+        {
+            uiManager.RecommendLevelUp();
+        }
+    }
+        
 
 }
 

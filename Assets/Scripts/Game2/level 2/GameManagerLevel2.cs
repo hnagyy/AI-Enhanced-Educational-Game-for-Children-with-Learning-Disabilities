@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.IO;
 
 public class GameManagerLevel2 : MonoBehaviour
 {
@@ -11,8 +12,56 @@ public class GameManagerLevel2 : MonoBehaviour
     //or 2 for the math operation problem introduced in question 2
     public int questionChoice=0;
 
+    public int numberOfGames=0;
+    public int numberOfCorrect=0;
+    public float startTime;
+    public float timeTaken;
+
+    // JSON storage
+    private const int BLOCK_SIZE = 10;
+    private float totalTimeBlock = 0f;
+    private int gamesInBlock = 0;
+    private int correctInBlock = 0;
+    private int blockIndex = 0;
+
+    private string jsonPath;
+
+
+    [System.Serializable]
+    public class BlockQueue
+    {
+        public GameBlock previous;
+        public GameBlock current;
+    }
+
+    private BlockQueue blockQueue = new BlockQueue();
+
+    private RLManagerGame2 rlManager;
+    private Difficulty currentDifficulty = Difficulty.Medium; // default
+    private Difficulty recommendedDifficulty;
+    private string persistentQTablePath;
+
+
     void Start()
     {
+        jsonPath = System.IO.Path.Combine(Application.persistentDataPath, "dyscalculia_game_blocks.json");
+        // Where the user’s live Q-table will be stored
+        persistentQTablePath = Path.Combine(Application.persistentDataPath, "qtable.json");
+
+        //Debug.Log("QTable path: " + persistentQTablePath);
+
+        // Path to pretrained Q-table in Assets
+        string defaultQTablePath = Path.Combine(Application.dataPath, "JsonGame2/pretrained_qtable.json");
+
+        // Copy pretrained Q-table on first run
+        if (!File.Exists(persistentQTablePath) && File.Exists(defaultQTablePath))
+        {
+            File.Copy(defaultQTablePath, persistentQTablePath);
+            Debug.Log("Copied pretrained Q-table to persistent path for first run.");
+        }
+
+        rlManager = new RLManagerGame2(persistentQTablePath);
+
         uiManager.InitializeUI();
         GenerateNewProblem();
     }
@@ -20,6 +69,7 @@ public class GameManagerLevel2 : MonoBehaviour
     //creates a visual problem and displays it to the screen
     void GenerateNewProblem()
     {
+        numberOfGames++;
         //remove all question elements(ie buttons text etc) before displaying new problem
         uiManager.ClearQuestionElements();
         
@@ -30,10 +80,16 @@ public class GameManagerLevel2 : MonoBehaviour
         questionChoice= Random.Range(1, 3); //picks either 1 or 2
         if (questionChoice==1){
             VisualComparisonProblem problem = new VisualComparisonProblem(1,9);
+
+            startTime=Time.time;//indicats when game starts
+
             uiManager.DisplayVisualComparisonProblem(problem, OnAnswerSelected);
         }
         else{
             MathOperationProblem problem= new MathOperationProblem();
+
+            startTime=Time.time;//indicats when game starts
+
             uiManager.DisplayMathOperationProblem(problem, OnAnswerSelected);
         }
 
@@ -43,6 +99,16 @@ public class GameManagerLevel2 : MonoBehaviour
     void OnAnswerSelected(bool correct)
     {
         //feedbackManager.ShowFeedback(correct);
+        timeTaken=Time.time-startTime; //calculates time once an answer is selected
+        totalTimeBlock += timeTaken;
+        gamesInBlock++;
+
+        if (correct)
+        {
+            correctInBlock++;
+            numberOfCorrect++;
+
+        }
 
         if (correct)
         {
@@ -75,6 +141,51 @@ public class GameManagerLevel2 : MonoBehaviour
               // uiManager.UpdateProgessBar(barCount);
             }
         }
+
+        if (gamesInBlock >= BLOCK_SIZE)
+        {
+            SaveBlock();
+        }
+
         Invoke(nameof(GenerateNewProblem), 1f);
+    }
+
+    void SaveBlock()
+    {
+        blockIndex++;
+
+        GameBlock newBlock = new GameBlock();
+        newBlock.blockNumber = blockIndex;
+        newBlock.gamesPlayed = gamesInBlock;
+        newBlock.correctAnswers = correctInBlock;
+        newBlock.averageTime = totalTimeBlock / gamesInBlock;
+
+        // Shift queue
+        blockQueue.previous = blockQueue.current;
+        blockQueue.current = newBlock;
+
+        // Save JSON
+        string json = JsonUtility.ToJson(blockQueue, true);
+        System.IO.File.WriteAllText(jsonPath, json);
+
+        Debug.Log("Saved block queue JSON: " + json);
+
+        // --- RL Integration ---
+        recommendedDifficulty = rlManager.RecommendNextDifficulty(newBlock, currentDifficulty);
+        Debug.Log("RL recommended next difficulty: " + currentDifficulty + "-->" + recommendedDifficulty);
+
+        // Reset counters for next block
+        gamesInBlock = 0;
+        totalTimeBlock = 0f;
+        correctInBlock = 0;
+
+        if (recommendedDifficulty == Difficulty.Hard)
+        {
+            uiManager.RecommendLevelUp();
+        }
+        else if(recommendedDifficulty == Difficulty.Easy)
+        {
+            uiManager.RecommendLevelDown();
+        }
     }
 }

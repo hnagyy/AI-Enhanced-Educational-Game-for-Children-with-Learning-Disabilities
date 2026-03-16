@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using System.Collections;
 
+
 public class UIManager : MonoBehaviour
 {
     //for generating visual comparison problem
@@ -24,6 +25,10 @@ public class UIManager : MonoBehaviour
     public Image feedbackImage;
     public Sprite correctSprite;
     public Sprite wrongSprite;
+
+    public GameObject levelUpPopup;
+    public Button levelUpButton;
+    public Button staySameButton;
 
     //for displaying progress bar
     public Image[] barIcons = new Image[5];
@@ -125,6 +130,20 @@ public class UIManager : MonoBehaviour
             barIcons[i].sprite=transparentAxe;
         }
     }
+
+    public void RecommendLevelUp()
+    {
+        levelUpPopup.SetActive(true);
+        //levelUpButton.onClick.AddListener(LoadLevel2); 
+        staySameButton.onClick.AddListener(DeactivateLevelUpPopup); 
+ 
+    }
+
+    public void DeactivateLevelUpPopup()
+    {
+        levelUpPopup.SetActive(false);
+    }
+
 
 
     //displays an image for set amount of time
