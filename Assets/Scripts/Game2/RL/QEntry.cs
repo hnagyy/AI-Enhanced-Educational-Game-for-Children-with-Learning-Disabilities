@@ -1,8 +1,12 @@
+using System;
+using UnityEngine;
+
+[Serializable]
 public class QEntry
 {
-    public Difficulty Difficulty { get; set; }
-    public int MistakesBucket { get; set; }
-    public int TimeBucket { get; set; }
-    public Difficulty Action { get; set; }
-    public float Value { get; set; }
+    public Difficulty Difficulty;
+    public int MistakesBucket;
+    public int TimeBucket;
+    public Difficulty Action;
+    public float Value;
 }

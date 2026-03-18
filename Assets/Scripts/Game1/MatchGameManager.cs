@@ -117,7 +117,7 @@ public class MatchGameManager : MonoBehaviour
         }
 
         // Evaluate RL every 20 inputs
-        if (inputCount >= 20)
+        if (inputCount >= 5)
         {
             EvaluateRL();
         }
@@ -129,32 +129,102 @@ public class MatchGameManager : MonoBehaviour
 
         if (RLManager_Game1.Instance != null)
         {
-            Difficulty_game1 previous =
-                RLManager_Game1.Instance.CurrentDifficulty;
+            var manager = RLManager_Game1.Instance;
+            var agent = manager.agent;
 
-            Difficulty_game1 nextDifficulty =
-                RLManager_Game1.Instance.ProcessEpisode(mistakes, timeTaken);
+            // 1. BUILD PREVIOUS STATE
+            Difficulty_game1 prevDifficulty = manager.CurrentDifficulty;
+            int mistakeBucket = agent.MistakesBucket(mistakes);
+            int timeBucket = agent.TimeBucket(timeTaken);
+            var prevState = (prevDifficulty, mistakeBucket, timeBucket);
 
-            Debug.Log("RL decided difficulty: " + nextDifficulty);
+            // 2. CHOOSE ACTION (NEXT DIFFICULTY)
+            Difficulty_game1 action = agent.ChooseAction(prevState);
+            manager.CurrentDifficulty = action;
+            Debug.Log("Time Taken:" + timeTaken);
+            Debug.Log("RL Decision: " + prevDifficulty + " -> " + action);
 
-            if (nextDifficulty > previous)
+            // 3. COMPUTE REWARD
+            //Perf
+            float perf = 0f;
+
+            // Accuracy contribution
+            if (mistakes/inputCount < 2f)
+                perf += 2f;
+            else if (mistakes/inputCount < 5f)
+                perf += 1f;
+
+            // Time contribution
+            if (timeTaken/inputCount <= 30f)
+                perf += 2f;
+            else if (timeTaken/inputCount <= 60f)
+                perf += 1f;
+
+            perf = perf/4;
+
+            float reward = 0f;
+
+            switch (prevDifficulty)
             {
-                // LEVEL UP
+                case Difficulty_game1.Easy:
+                    // Too easy if perf is high
+                    reward = 0.5f - perf;
+                    break;
+
+                case Difficulty_game1.Medium:
+                    if (perf > 0.25f && perf < 0.75f)
+                    {
+                        // Peak at perf = 0.5
+                        reward = 0.25f - Mathf.Abs(0.5f - perf);
+                    }
+                    else if (perf <= 0.25f)
+                    {
+                        reward = perf - 0.25f;
+                    }
+                    else
+                    {
+                        reward = 0.75f - perf;
+                    }
+                    break;
+
+                case Difficulty_game1.Hard:
+                    // Only good if player performs well
+                    reward = perf - 0.5f;
+                    break;
+            }
+
+            // 4. BUILD NEXT STATE
+            var nextState = (
+                action,
+                agent.MistakesBucket(mistakes/inputCount),
+                agent.TimeBucket(timeTaken/inputCount)
+            );
+
+            // 5. UPDATE Q
+            agent.UpdateQ(prevState, action, reward, nextState);
+
+            // 6. DECAY EPSILON 
+            agent.DecayEpsilon();
+
+            // 7. UI FEEDBACK
+            if (action > prevDifficulty)
+            {
                 if (levelUpPopup != null)
                     levelUpPopup.SetActive(true);
             }
-            else if (nextDifficulty < previous)
+            else if (action < prevDifficulty)
             {
-                // LEVEL DOWN
                 if (levelDownPopup != null)
                     levelDownPopup.SetActive(true);
             }
         }
 
+        // Reset episode stats
         inputCount = 0;
         mistakes = 0;
         startTime = Time.time;
     }
+
 
     IEnumerator AnimateStarToSlot(int slotIndex)
     {

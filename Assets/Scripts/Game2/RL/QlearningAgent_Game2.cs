@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.IO;
-using UnityEngine; // Needed for JsonUtility
+using UnityEngine;
 
 public class QLearningAgent_Game2
 {
@@ -14,7 +14,7 @@ public class QLearningAgent_Game2
     // Hyperparameters
     private float alpha        = 0.1f;
     private float gamma        = 0f;        // Discount factor is 0 coz we wanna prioritize immediate rewards
-    public  float epsilon      = 1.0f;      // start fully random
+    public  float epsilon      = 0.30f;     // start fully random
     private float epsilonDecay = 0.99f;     // decay per episode
     private float minEpsilon   = 0.05f;
 
@@ -133,33 +133,36 @@ public class QLearningAgent_Game2
         File.WriteAllText(path, json);
     }
 
-    // ===== LOAD Q-TABLE =====
     public void LoadQTable(string path)
     {
-        if (!File.Exists(path))
+        if (!File.Exists(Application.dataPath + "/Resources/" + path))
+        {
+            Debug.LogWarning("Q-table file not found: " + Application.dataPath + "/Resources/" + path);
             return;
+        }
 
-        string json = File.ReadAllText(path);
-        var wrapper = JsonUtility.FromJson<Wrapper>(json);
-
+        string json = File.ReadAllText(Application.dataPath + "/Resources/" + path);
+        Debug.Log(Application.dataPath + "/Resources/" + path);
+        Wrapper wrapper =
+            JsonUtility.FromJson<Wrapper>(json);
         if (wrapper == null || wrapper.entries == null)
+        {
+            Debug.LogError("Failed to parse Q-table JSON.");
             return;
-
+        }
         Q.Clear();
 
         foreach (var entry in wrapper.entries)
         {
-            Q[(entry.Difficulty,
-               entry.MistakesBucket,
-               entry.TimeBucket,
-               entry.Action)] = entry.Value;
+            Q[(entry.Difficulty, entry.MistakesBucket, entry.TimeBucket, entry.Action)] = entry.Value;
         }
+        Debug.Log("Q-table size: " + Q.Count);
     }
-
+    
     // Wrapper class for JsonUtility list serialization
     [Serializable]
     private class Wrapper
     {
-        public List<QEntry> entries;
+        public List<QEntry> entries = new List<QEntry>();
     }
 }

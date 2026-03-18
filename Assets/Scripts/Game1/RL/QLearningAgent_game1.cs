@@ -17,9 +17,10 @@ public class QLearningAgent_game1
 
     private System.Random rng = new System.Random();
 
+    // THESE ARE FOR ONLINE TRAINIGN
     private float alpha = 0.1f;
     private float gamma = 0f;
-    public float epsilon = 1.0f;
+    public  float epsilon = 0.30f;
     private float epsilonDecay = 0.99f;
     private float minEpsilon = 0.05f;
 
@@ -109,20 +110,26 @@ public class QLearningAgent_game1
 
     public void LoadQTable(string path)
     {
-        if (!File.Exists(path))
+        if (!File.Exists(Application.dataPath + "/Resources/" + path))
+        {
+            Debug.LogWarning("Q-table file not found: " + Application.dataPath + "/Resources/" + path);
             return;
+        }
 
-        string json = File.ReadAllText(path);
-        QEntryListWrapper_game1 wrapper = JsonUtility.FromJson<QEntryListWrapper_game1>(json);
-
+        string json = File.ReadAllText(Application.dataPath + "/Resources/" + path);
+        QEntryListWrapper_game1 wrapper =
+            JsonUtility.FromJson<QEntryListWrapper_game1>(json);
         if (wrapper == null || wrapper.entries == null)
+        {
+            Debug.LogError("Failed to parse Q-table JSON.");
             return;
-
+        }
         Q.Clear();
 
         foreach (var entry in wrapper.entries)
         {
             Q[(entry.Difficulty, entry.MistakesBucket, entry.TimeBucket, entry.Action)] = entry.Value;
         }
+        Debug.Log("Q-table size: " + Q.Count);
     }
 }

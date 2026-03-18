@@ -14,7 +14,7 @@ public class GameManager : MonoBehaviour
     public float timeTaken;
 
     // JSON storage
-    private const int BLOCK_SIZE = 10;
+    private const int BLOCK_SIZE = 5;
     private float totalTimeBlock = 0f;
     private int gamesInBlock = 0;
     private int correctInBlock = 0;
@@ -41,21 +41,21 @@ private string jsonPath;
     {
         jsonPath = System.IO.Path.Combine(Application.persistentDataPath, "dyscalculia_game_blocks.json");
         // Where the user’s live Q-table will be stored
-        persistentQTablePath = Path.Combine(Application.persistentDataPath, "qtable.json");
+        //persistentQTablePath = Path.Combine(Application.persistentDataPath, "qtable.json");
 
         //Debug.Log("QTable path: " + persistentQTablePath);
 
         // Path to pretrained Q-table in Assets
-        string defaultQTablePath = Path.Combine(Application.dataPath, "JsonGame2/pretrained_qtable.json");
+        //string defaultQTablePath = Path.Combine(Application.dataPath, "JsonGame2/pretrained_qtable.json");
 
         // Copy pretrained Q-table on first run
-        if (!File.Exists(persistentQTablePath) && File.Exists(defaultQTablePath))
-        {
-            File.Copy(defaultQTablePath, persistentQTablePath);
-            Debug.Log("Copied pretrained Q-table to persistent path for first run.");
-        }
+        //if (!File.Exists(persistentQTablePath) && File.Exists(defaultQTablePath))
+        //{
+        //    File.Copy(defaultQTablePath, persistentQTablePath);
+        //    Debug.Log("Copied pretrained Q-table to persistent path for first run.");
+        //}
 
-        rlManager = new RLManagerGame2(persistentQTablePath);
+        rlManager = new RLManagerGame2("G1_qtable_good.json");
 
         uiManager.InitializeUI();
         GenerateNewProblem();
@@ -153,6 +153,70 @@ private string jsonPath;
 
         // --- RL Integration ---
         recommendedDifficulty = rlManager.RecommendNextDifficulty(newBlock, currentDifficulty);
+        
+        // --- RL: Update Q-table using transition ---
+        if (blockQueue.previous != null)
+        {
+            // Previous state
+            var (prevMistakes, prevTime) = GetBuckets(blockQueue.previous);
+            var prevState = (currentDifficulty, prevMistakes/BLOCK_SIZE, prevTime/BLOCK_SIZE);
+
+            // Current (next) state
+            var (currMistakes, currTime) = GetBuckets(newBlock);
+            var nextState = (recommendedDifficulty, currMistakes/BLOCK_SIZE, currTime/BLOCK_SIZE);
+
+            //Perf
+            float perf = 0f;
+
+            // Accuracy contribution
+            if (prevMistakes/BLOCK_SIZE < 2f)
+                perf += 2f;
+            else if (prevMistakes/BLOCK_SIZE < 5f)
+                perf += 1f;
+
+            // Time contribution
+            if (prevTime/BLOCK_SIZE <= 30f)
+                perf += 2f;
+            else if (prevTime/BLOCK_SIZE <= 60f)
+                perf += 1f;
+
+            perf = perf/4;
+
+            float reward = 0f;
+
+            switch (currentDifficulty)
+            {
+                case Difficulty.Easy:
+                    // Too easy if perf is high
+                    reward = 0.5f - perf;
+                    break;
+
+                case Difficulty.Medium:
+                    if (perf > 0.25f && perf < 0.75f)
+                    {
+                        // Peak at perf = 0.5
+                        reward = 0.25f - Mathf.Abs(0.5f - perf);
+                    }
+                    else if (perf <= 0.25f)
+                    {
+                        reward = perf - 0.25f;
+                    }
+                    else
+                    {
+                        reward = 0.75f - perf;
+                    }
+                    break;
+
+                case Difficulty.Hard:
+                    // Only good if player performs well
+                    reward = perf - 0.5f;
+                    break;
+            }
+
+            // Q-learning update
+            rlManager.UpdateAgent(prevState, recommendedDifficulty, reward, nextState);
+        }
+
         Debug.Log("RL recommended next difficulty: " + currentDifficulty + "-->" + recommendedDifficulty);
 
         // Reset counters for next block
@@ -165,7 +229,26 @@ private string jsonPath;
             uiManager.RecommendLevelUp();
         }
     }
-        
 
+    (int mistakesBucket, int timeBucket) GetBuckets(GameBlock block)
+    {
+        int mistakes = block.gamesPlayed - block.correctAnswers;
+        float timeTaken = block.averageTime;
+
+        int mistakesBucket = 0;
+        int timeBucket = 0;
+
+        if (mistakes < 2)
+            mistakesBucket = 2;
+        else if (mistakes < 5)
+            mistakesBucket = 1;
+        if (timeTaken < 30f)
+            timeBucket = 2;
+        else if (timeTaken < 60f)
+            timeBucket = 1;
+
+        return (mistakesBucket, timeBucket);
+    }
+    
 }
 

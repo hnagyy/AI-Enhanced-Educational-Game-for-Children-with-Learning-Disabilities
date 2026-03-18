@@ -10,8 +10,16 @@ public class RLRunner : MonoBehaviour
 {
     [Header("Scene reference")]
     public APDGameManager gameManager; // assign in Inspector (drag your APDGameManager object)
+    private QLearningAgent agent;
+    string path = "G3_qtable_bad.json";
 
-    private QLearningAgent agent = new QLearningAgent();
+    private void Awake()
+    {
+        agent = new QLearningAgent();
+        agent.LoadQTable(path);
+
+        Debug.Log("RLRunner initialized. Loading Q-table from: " + path);
+    }
 
     private void OnEnable()
     {

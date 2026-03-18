@@ -5,7 +5,7 @@ public class RLManager_Game1 : MonoBehaviour
 {
     public static RLManager_Game1 Instance;
 
-    private QLearningAgent_game1 agent;
+    public QLearningAgent_game1 agent;
 
     public Difficulty_game1 CurrentDifficulty = Difficulty_game1.Easy;
 
@@ -21,6 +21,8 @@ public class RLManager_Game1 : MonoBehaviour
             Destroy(gameObject);
 
         agent = new QLearningAgent_game1();
+        agent.LoadQTable("G1_qtable_good.json");
+        Debug.Log("Loaded Pretrained Easy Biased Weights");
 
         jsonPath = Path.Combine(Application.persistentDataPath, "player_metrics_game1.json");
 
@@ -54,7 +56,6 @@ public class RLManager_Game1 : MonoBehaviour
         Difficulty_game1 nextDifficulty = agent.ChooseAction(state);
 
         CurrentDifficulty = nextDifficulty;
-
         Debug.Log("RL Decision: " + previousDifficulty + " -> " + CurrentDifficulty);
 
         return nextDifficulty;

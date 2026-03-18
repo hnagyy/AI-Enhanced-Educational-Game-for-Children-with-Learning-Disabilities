@@ -107,7 +107,7 @@ public class APDGameManager : MonoBehaviour
     // ===========================
     // 10-round block queue JSON
     // ===========================
-    private const int BLOCK_SIZE = 10;
+    private const int BLOCK_SIZE = 5;
 
     private int completedRoundsForBlocks = 0;
     private int globalBlockIndex = 0;

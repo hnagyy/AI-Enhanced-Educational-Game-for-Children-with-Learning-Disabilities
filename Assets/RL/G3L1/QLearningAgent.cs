@@ -10,6 +10,13 @@ using System.Linq;
 // ===========================
 using System.IO;
 using UnityEngine; // ADDED: for JsonUtility + Debug (Unity project compile)
+
+[Serializable]
+public class QEntryListWrapper_game3
+{
+    public List<QEntryG3L2> entries = new List<QEntryG3L2>();
+}
+
 public enum Difficulty
 {
     Easy,
@@ -20,13 +27,17 @@ public class QLearningAgent
 {
     private Dictionary<(Difficulty, int, int, int, Difficulty), float> Q =
         new Dictionary<(Difficulty, int, int, int, Difficulty), float>();
+    
+    private (Difficulty, int, int, int)? lastState = null;
+    private Difficulty? lastAction = null;
+
 
     private System.Random rng = new System.Random();
 
     // Hyperparameters
     private float alpha = 0.1f;
     private float gamma = 0f;       // prioritize immediate rewards
-    public  float epsilon = 1.0f;   // start fully random
+    public  float epsilon = 0.30f;   // start fully random
     private float epsilonDecay = 0.99f;
     private float minEpsilon = 0.05f;
 
@@ -200,16 +211,7 @@ public class QLearningAgent
         epsilon = 0.0f;
 
         Difficulty action;
-        if (Q.Count == 0)
-        {
-            // ADDED: fallback policy if Q-table is empty (not trained yet)
-            // WHY: Prevents "always zero Q" from behaving weirdly.
-            action = FallbackPolicy(currentDiff, block.avgMistakes, block.avgHints);
-        }
-        else
-        {
-            action = ChooseAction(state);
-        }
+        action = ChooseAction(state);
 
         epsilon = savedEpsilon;
 
@@ -225,6 +227,58 @@ public class QLearningAgent
             $"block#{block.index} L{block.level} | " +
             $"avgMist={block.avgMistakes:0.00}, avgHints={block.avgHints:0.00}, avgAudio={block.avgAudioClicks:0.00} | " +
             $"state=({currentDiff},{mistakesBucket},{triesBucket},{hintsBucket}) -> action={action}";
+
+        // Compute reward from CURRENT block
+        float perf = 0f;
+
+        if (block.avgMistakes < 2f) perf += 2f;
+        else if (block.avgMistakes < 6f) perf += 1f;
+
+        // Tries (using approxTries)
+        if (approxTries < 3f) perf += 2f;
+        else if (approxTries < 6f) perf += 1f;
+
+        // Hints
+        if (block.avgHints < 1f) perf += 2f;
+        else if (block.avgHints < 4f) perf += 1f;
+
+        perf = perf/6;
+
+        float reward = 0f;
+
+        switch (currentDiff)
+        {
+            case Difficulty.Easy:
+                reward = 0.5f - perf;
+                break;
+
+            case Difficulty.Medium:
+                if (perf > 0.25f && perf < 0.75f)
+                    reward = 0.25f - MathF.Abs(0.5f - perf);
+                else if (perf <= 0.25f)
+                    reward = perf - 0.25f;
+                else
+                    reward = 0.75f - perf;
+                break;
+
+            case Difficulty.Hard:
+                reward = perf - 0.5f;
+                break;
+        }
+
+
+        // If we have previous state/action → update Q
+        if (lastState.HasValue && lastAction.HasValue)
+        {
+            UpdateQ(lastState.Value, lastAction.Value, reward, state);
+
+            Debug.Log($"Q Update: {lastState.Value} -> {lastAction.Value} | reward={reward} | next={state}");
+        }
+
+        // Store current for NEXT update
+        lastState = state;
+        lastAction = action;
+
 
         return recommendedLevel;
     }
@@ -261,5 +315,30 @@ public class QLearningAgent
         if (current == Difficulty.Easy) return Difficulty.Medium;
         if (current == Difficulty.Medium) return Difficulty.Hard;
         return Difficulty.Hard;
+    }
+
+    public void LoadQTable(string path)
+    {
+        if (!File.Exists(Application.dataPath + "/Resources/" + path))
+        {
+            Debug.LogWarning("Q-table file not found: " + Application.dataPath + "/Resources/" + path);
+            return;
+        }
+
+        string json = File.ReadAllText(Application.dataPath + "/Resources/" + path);
+        QEntryListWrapper_game3 wrapper =
+            JsonUtility.FromJson<QEntryListWrapper_game3>(json);
+        if (wrapper == null || wrapper.entries == null)
+        {
+            Debug.LogError("Failed to parse Q-table JSON.");
+            return;
+        }
+        Q.Clear();
+
+        foreach (var entry in wrapper.entries)
+        {
+            Q[(entry.Difficulty, entry.MistakesBucket, entry.TriesBucket, entry.HintsBucket, entry.Action)] = entry.Value;
+        }
+        Debug.Log("Q-table size: " + Q.Count);
     }
 }
