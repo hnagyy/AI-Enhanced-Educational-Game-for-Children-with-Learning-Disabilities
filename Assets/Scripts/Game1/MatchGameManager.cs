@@ -2,13 +2,19 @@ using UnityEngine;
 using UnityEngine.UI;
 using System.Collections;
 using System.Collections.Generic;
+using TMPro;
+using UnityEngine.SceneManagement;
 
 public class MatchGameManager : MonoBehaviour
 {
     private int mistakes = 0;
     private int inputCount = 0;
-
+    private int coins = 0;
+    public GameObject coinPopupPrefab; // drag prefab here
+    public Transform coinUIPosition;   // where coins are displayed
+    public TMP_Text coinText;
     [Header("RL Popups")]
+    
     public GameObject levelUpPopup;
     public GameObject levelDownPopup;
 
@@ -26,6 +32,7 @@ public class MatchGameManager : MonoBehaviour
     public Image resultImage;
     public List<Sprite> resultSprites;
 
+
     private int currentStreak = 0;
     private bool isBusy = false;
 
@@ -33,14 +40,31 @@ public class MatchGameManager : MonoBehaviour
     {
         startTime = Time.time;
 
+        coins = PlayerPrefs.GetInt("Coins", 0);
+        currentStreak = PlayerPrefs.GetInt("CurrentStreak", 0);
+
+        RefreshUI(); // 🔥 THIS FIXES YOUR ISSUE
+
         if (flyingStar != null)
         {
             flyingStar.gameObject.SetActive(false);
             flyingStar.anchoredPosition = starStartPosition;
         }
+    }
 
-        currentStreak = 0;
-        SetResultImage(0);
+    void OnEnable()
+    {
+        SceneManager.sceneLoaded += OnSceneLoaded;
+    }
+
+    void OnDisable()
+    {
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+    }
+
+    void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        RefreshUI(); // 🔥 ensures stars + owl update every scene
     }
 
     public void HandleCorrect(System.Action onFinished)
@@ -61,21 +85,31 @@ public class MatchGameManager : MonoBehaviour
 
         yield return new WaitForSeconds(0.4f);
 
+        // ✅ Animate ONLY ONCE at correct index
         if (currentStreak < starTargets.Count)
         {
             yield return AnimateStarToSlot(currentStreak);
             currentStreak++;
+
+            PlayerPrefs.SetInt("CurrentStreak", currentStreak);
+            PlayerPrefs.Save();
         }
 
-        // If player reaches 5 stars → give diamond and reset stars
+        // ✅ Handle 5-star reset CLEANLY
         if (currentStreak >= starTargets.Count)
         {
+            AddCoin(1);
             currentStreak = 0;
+
+            PlayerPrefs.SetInt("CurrentStreak", currentStreak);
+            PlayerPrefs.Save();
+
+            // 🔥 Reset visuals immediately
+            InitializeStars();
         }
 
         SetResultImage(currentStreak);
 
-        // Register RL input
         RegisterInput(false);
 
         yield return new WaitForSeconds(0.3f);
@@ -117,7 +151,7 @@ public class MatchGameManager : MonoBehaviour
         }
 
         // Evaluate RL every 20 inputs
-        if (inputCount >= 5)
+        if (inputCount >= 10)
         {
             EvaluateRL();
         }
@@ -284,5 +318,79 @@ public class MatchGameManager : MonoBehaviour
         {
             Debug.LogWarning("MatchGameManager: resultSprites index out of range: " + index);
         }
+    }
+
+    void AddCoin(int amount)
+    {
+        coins += amount;
+
+        PlayerPrefs.SetInt("Coins", coins);
+        PlayerPrefs.Save();
+
+        UpdateCoinUI();
+
+        // 🔥 Trigger animation
+        StartCoroutine(ShowCoinPopup(amount));
+    }
+
+    void UpdateCoinUI()
+    {
+        if (coinText != null)
+        {
+            coinText.text = coins.ToString();
+        }
+    }
+    IEnumerator ShowCoinPopup(int amount)
+    {
+        GameObject popup = Instantiate(coinPopupPrefab, coinUIPosition, false);
+        popup.SetActive(true);
+        
+        popup.transform.localScale = new Vector3(1.5f, 1.5f, 1f);
+
+        TMP_Text text = popup.GetComponentInChildren<TMP_Text>(); 
+        text.text = "+" + amount;
+
+        RectTransform rect = popup.GetComponent<RectTransform>();
+        CanvasGroup canvasGroup = popup.GetComponent<CanvasGroup>();
+
+        if (canvasGroup == null)
+            canvasGroup = popup.AddComponent<CanvasGroup>();
+
+        Vector3 startPos = rect.anchoredPosition;
+        Vector3 endPos = startPos + new Vector3(0, 80f, 0);
+
+        float duration = 1f;
+        float t = 0;
+
+        while (t < 1f)
+        {
+            t += Time.deltaTime / duration;
+
+            rect.anchoredPosition = Vector3.Lerp(startPos, endPos, t);
+            canvasGroup.alpha = 1 - t; // fade out
+
+            yield return null;
+        }
+
+        Destroy(popup);
+    }
+
+    void InitializeStars()
+    {
+        for (int i = 0; i < starTargets.Count; i++)
+        {
+            if (starTargets[i] != null)
+            {
+                // Show filled stars up to currentStreak
+                starTargets[i].gameObject.SetActive(i < currentStreak);
+            }
+        }
+    }
+    void RefreshUI()
+    {
+        UpdateCoinUI();
+        SetResultImage(currentStreak);
+
+        InitializeStars(); // 🔥 THIS IS THE KEY FIX
     }
 }
