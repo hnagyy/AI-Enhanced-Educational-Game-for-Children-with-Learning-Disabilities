@@ -15,7 +15,7 @@ public class MissingLetter : MonoBehaviour
     public TMP_Text[] optionButtonTexts;      // size = 4 (text labels inside each button)
 
     [Header("Words")]
-    public string[] words = { "CAT", "DOG", "FROG", "BIRD", "LION" };
+    public string[] words = { "CAT", "DOG", "FROG", "BIRD", "LION", "PANDA", "HOUSE", "FORK", "BOTTLE", "WATER", "PHONE", "ANT", "APPLE", "GIRL", "GIRAFFE", "KITE", "MOUSE"};
 
     [Header("Timings")]
     public float showFullWordSeconds = 0.6f;   // how long to show full word before next round

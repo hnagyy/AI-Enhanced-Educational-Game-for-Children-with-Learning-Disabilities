@@ -738,8 +738,8 @@ MonoBehaviour:
     correctAnswerIndex: 0
   - audioClip: {fileID: 8300000, guid: 2a519617b22f04a73b8d9f32ceb04618, type: 3}
     choices:
-    - Plate
     - Rabbit
+    - Plate
     - School
     correctAnswerIndex: 0
   - audioClip: {fileID: 8300000, guid: 691850002a48749dc9885e61247565fb, type: 3}
@@ -764,7 +764,7 @@ MonoBehaviour:
     choices:
     - Turtle
     - Television
-    - Turtle
+    - Cat
     correctAnswerIndex: 0
   matchGameManager: {fileID: 1658835291}
 --- !u!4 &460273467
