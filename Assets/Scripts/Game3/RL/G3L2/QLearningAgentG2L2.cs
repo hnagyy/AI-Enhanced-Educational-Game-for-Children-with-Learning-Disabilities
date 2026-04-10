@@ -143,22 +143,22 @@ public class QLearningAgentG3L2
 
     // ===== LOAD Q TABLE =====
     public void LoadQTable(string path)
+{
+    if (!File.Exists(path))
+        return;
+
+    string json = File.ReadAllText(path);
+
+    if (string.IsNullOrWhiteSpace(json))
+        return;
+
+    Q.Clear();
+
+    // Case 1: wrapped format { "entries": [...] }
+    QTableWrapperG3L2 wrapper = JsonUtility.FromJson<QTableWrapperG3L2>(json);
+
+    if (wrapper != null && wrapper.entries != null && wrapper.entries.Count > 0)
     {
-        if (!File.Exists(path))
-            return;
-
-        string json = File.ReadAllText(path);
-
-        if (string.IsNullOrWhiteSpace(json))
-            return;
-
-        QTableWrapperG3L2 wrapper = JsonUtility.FromJson<QTableWrapperG3L2>(json);
-
-        if (wrapper == null || wrapper.entries == null)
-            return;
-
-        Q.Clear();
-
         foreach (var entry in wrapper.entries)
         {
             Q[(entry.Difficulty,
@@ -167,5 +167,37 @@ public class QLearningAgentG3L2
                entry.HintsBucket,
                entry.Action)] = entry.Value;
         }
+
+        Debug.Log("Loaded wrapped Q-table entries: " + wrapper.entries.Count);
+        return;
     }
+
+    // Case 2: raw array format [ {...}, {...} ]
+    try
+    {
+        string wrappedJson = "{ \"entries\": " + json + " }";
+        wrapper = JsonUtility.FromJson<QTableWrapperG3L2>(wrappedJson);
+
+        if (wrapper != null && wrapper.entries != null && wrapper.entries.Count > 0)
+        {
+            foreach (var entry in wrapper.entries)
+            {
+                Q[(entry.Difficulty,
+                   entry.MistakesBucket,
+                   entry.TriesBucket,
+                   entry.HintsBucket,
+                   entry.Action)] = entry.Value;
+            }
+
+            Debug.Log("Loaded raw-array Q-table entries: " + wrapper.entries.Count);
+            return;
+        }
+    }
+    catch (Exception e)
+    {
+        Debug.LogWarning("Failed to parse Q-table: " + e.Message);
+    }
+
+    Debug.LogWarning("Q-table loaded 0 entries from: " + path);
+}
 }

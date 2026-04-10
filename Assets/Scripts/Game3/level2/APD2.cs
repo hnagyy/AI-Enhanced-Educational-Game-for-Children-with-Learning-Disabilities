@@ -46,7 +46,8 @@ public class APD2 : MonoBehaviour
     public Button decisionNextLevelButton;
 
     [Header("RL Integration")]
-    public APD2RLBridge rlBridge;
+    public string qTableFileName = "qtable.json";
+    public bool logDecisionDetails = true;
     public string nextLevelSceneName = "";
 
     [Header("Optional UI")]
@@ -166,6 +167,7 @@ public class APD2 : MonoBehaviour
         questionsCompletedThisGame = 0;
         usedQuestionIndices.Clear();
         waitingForDecision = false;
+        pendingAdvanceDecision = false;
 
         if (decisionPopup != null) decisionPopup.SetActive(false);
         if (decisionNextButton != null) decisionNextButton.gameObject.SetActive(false);
@@ -341,26 +343,31 @@ public class APD2 : MonoBehaviour
 
     void RunRLDecision()
     {
-        if (rlBridge == null)
+        RLManager_Game3 manager = RLManager_Game3.Instance;
+
+        if (manager == null)
         {
             pendingAdvanceDecision = false;
 
             if (decisionText != null)
-            {
-                decisionText.text =
-                    "RL bridge is not assigned.\n" +
-                    "Default decision: stay on same level.";
-            }
+                decisionText.text = "RL manager not found. Staying on same level.";
 
             ShowDecisionButtons();
             return;
         }
 
-        string rlMessage;
-        pendingAdvanceDecision = rlBridge.EvaluateDecision(averagesJsonPath, levelNumber, out rlMessage);
+        RLManager_Game3.RLDecisionResult result =
+            manager.ProcessLatestBlockFromJson(averagesJsonPath, levelNumber);
+
+        pendingAdvanceDecision = result.allowNextLevel;
 
         if (decisionText != null)
-            decisionText.text = rlMessage;
+            decisionText.text = result.reason;
+
+        if (logDecisionDetails)
+        {
+            Debug.Log("[APD2] RL manager result: " + result.reason);
+        }
 
         ShowDecisionButtons();
     }

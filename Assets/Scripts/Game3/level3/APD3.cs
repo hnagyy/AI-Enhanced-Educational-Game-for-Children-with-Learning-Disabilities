@@ -44,7 +44,7 @@ public class APD3 : MonoBehaviour
     public string qTableFileName = "qtable_g3l3.json";
 
     public bool proceedToNextLevel = false;
-    public DifficultyG3L3 rlChosenAction = DifficultyG3L3.Hard;
+    public Difficulty rlChosenAction = Difficulty.Hard;
 
     private AUDIOQUESTION currentQuestion;
     private List<AUDIOChoice> shuffledChoices = new List<AUDIOChoice>();
@@ -126,7 +126,7 @@ public class APD3 : MonoBehaviour
         averagesJsonPath = Path.Combine(Application.persistentDataPath, averagesJsonFileName);
         qTablePath = Path.Combine(Application.persistentDataPath, qTableFileName);
 
-        ResetJsonFiles();   // 🔴 deletes old json every new game
+        ResetJsonFiles();
 
         LoadRawJson();
         LoadAveragesJson();
@@ -185,10 +185,14 @@ public class APD3 : MonoBehaviour
     {
         questionsCompleted = 0;
         questionLimit = firstGame ? firstGameQuestions : nextGameQuestions;
+        proceedToNextLevel = false;
 
         BuildNewGamePool();
         LoadQuestion();
         UpdateStatsUI();
+
+        if (rlDecisionText != null)
+            rlDecisionText.text = "";
     }
 
     void BuildNewGamePool()
@@ -266,6 +270,8 @@ public class APD3 : MonoBehaviour
 
         roundTries++;
 
+        if (audioSource == null) return;
+
         audioSource.Stop();
         audioSource.pitch = 1f;
         audioSource.clip = currentQuestion.audioClip;
@@ -279,6 +285,8 @@ public class APD3 : MonoBehaviour
         roundTries++;
         roundHints++;
 
+        if (audioSource == null) return;
+
         audioSource.Stop();
         audioSource.pitch = slowPitch;
         audioSource.clip = currentQuestion.audioClip;
@@ -288,6 +296,7 @@ public class APD3 : MonoBehaviour
     void SelectAnswer(int index)
     {
         if (currentQuestion == null) return;
+        if (index < 0 || index >= shuffledChoices.Count) return;
 
         float roundTime = Time.time - attemptStartTime;
         bool correct = shuffledChoices[index].isCorrect;
@@ -321,8 +330,12 @@ public class APD3 : MonoBehaviour
 
     void RetryCurrentQuestion()
     {
-        incorrectPopup.SetActive(false);
-        correctPopup.SetActive(false);
+        if (incorrectPopup != null)
+            incorrectPopup.SetActive(false);
+
+        if (correctPopup != null)
+            correctPopup.SetActive(false);
+
         attemptStartTime = Time.time;
     }
 
@@ -350,15 +363,30 @@ public class APD3 : MonoBehaviour
 
     void RunRLDecisionAfterGame()
     {
-        RLDecisionResultG3L3 result =
-            ProgramG3L3.EvaluateFromAveragesJson(
-                averagesJsonPath,
-                qTablePath,
-                DifficultyG3L3.Hard
-            );
+        RLManager_Game3 manager = RLManager_Game3.Instance;
 
-        proceedToNextLevel = result.ShouldProceedToNextLevel;
-        rlChosenAction = result.ChosenAction;
+        if (manager == null)
+        {
+            proceedToNextLevel = false;
+            rlChosenAction = Difficulty.Hard;
+
+            if (rlDecisionText != null)
+                rlDecisionText.text = "RL manager not found. Staying on same level.";
+
+            Debug.Log("RL manager not found. Staying on same level.");
+            return;
+        }
+
+        RLManager_Game3.RLDecisionResult result =
+            manager.ProcessLatestBlockFromJson(averagesJsonPath, levelNumber);
+
+        proceedToNextLevel = result.allowNextLevel;
+        rlChosenAction = result.chosenAction;
+
+        if (rlDecisionText != null)
+            rlDecisionText.text = result.reason;
+
+        Debug.Log("[APD3] RL manager result: " + result.reason);
     }
 
     void SaveRoundRecord(bool correct, float roundTime)
@@ -383,9 +411,7 @@ public class APD3 : MonoBehaviour
         if (allRoundsData.rounds.Count % BLOCK_SIZE == 0)
         {
             globalBlockIndex++;
-            BlockAvg newBlock =
-                ComputeLast10BlockAvg(globalBlockIndex, levelNumber);
-
+            BlockAvg newBlock = ComputeLast10BlockAvg(globalBlockIndex, levelNumber);
             PushNewBlock(newBlock);
         }
     }
@@ -440,9 +466,9 @@ public class APD3 : MonoBehaviour
 
         block.index = index;
         block.level = level;
-        block.avgMistakes = sumMistakes / count;
-        block.avgTries = sumTries / count;
-        block.avgHints = sumHints / count;
+        block.avgMistakes = count > 0 ? sumMistakes / count : 0f;
+        block.avgTries = count > 0 ? sumTries / count : 0f;
+        block.avgHints = count > 0 ? sumHints / count : 0f;
 
         return block;
     }

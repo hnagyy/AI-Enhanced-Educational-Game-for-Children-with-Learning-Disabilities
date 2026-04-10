@@ -3,15 +3,10 @@ using UnityEngine;
 using UnityEngine.UI;
 using System;
 using System.IO;
-using UnityEngine.SceneManagement; 
+using UnityEngine.SceneManagement;
 
 public class APDGameManager : MonoBehaviour
 {
-    // ===========================
-    // Game-ended event hook for RL
-    // ===========================
-    public static event Action<string, int> OnGameEnded; // (jsonPath, currentLevel)
-
     [Header("Question Pool")]
     public AudioQuestion[] questions;
     public int choicesCount = 3;
@@ -57,33 +52,27 @@ public class APDGameManager : MonoBehaviour
     private AudioQuestion current;
     private List<AudioQuestion> currentChoices = new List<AudioQuestion>();
 
-    // --- No repeats per game ---
     private List<AudioQuestion> gameQuestionPool = new List<AudioQuestion>();
     private int poolIndex = 0;
 
-    // --- Game counters ---
     private int currentGameNumber = 1;
     private int currentGameQuestions;
     private int completedRoundsInGame = 0;
 
-    // ---- Session Summary Analytics ----
     private float totalTimeLevel1 = 0f;
     private int gamesPlayedLevel1 = 0;
     private int winsLevel1 = 0;
     private int lossesLevel1 = 0;
     private int audioButtonPresses = 0;
 
-    // ---- Per-Round Analytics ----
     [System.Serializable]
     private class RoundRecord
     {
         public int roundNumber;
         public float timeSeconds;
-
         public int mistakes;
         public int normalAudioClicks;
         public int slowAudioClicks;
-
         public bool winThisRound;
     }
 
@@ -96,7 +85,6 @@ public class APDGameManager : MonoBehaviour
     private List<RoundRecord> roundRecords = new List<RoundRecord>();
     private int roundNumber = 0;
 
-    // per-round trackers
     private float attemptStartTime;
     private float roundTotalTime;
 
@@ -104,9 +92,6 @@ public class APDGameManager : MonoBehaviour
     private int roundNormalClicks;
     private int roundSlowClicks;
 
-    // ===========================
-    // 10-round block queue JSON
-    // ===========================
     private const int BLOCK_SIZE = 5;
 
     private int completedRoundsForBlocks = 0;
@@ -352,7 +337,6 @@ public class APDGameManager : MonoBehaviour
 
         rlAllowsNextLevel = false;
 
-        // hide both until RL sends result
         if (nextGameButton) nextGameButton.gameObject.SetActive(false);
         if (nextLevelButton) nextLevelButton.gameObject.SetActive(false);
 
@@ -369,9 +353,25 @@ public class APDGameManager : MonoBehaviour
                 "Waiting for RL recommendation...";
         }
 
-        OnGameEnded?.Invoke(blocksQueuePath, levelNumber);
+        RunRLDecision();
 
         Debug.Log("Game " + currentGameNumber + " ended.");
+    }
+
+    void RunRLDecision()
+    {
+        RLManager_Game3 manager = RLManager_Game3.Instance;
+
+        if (manager == null)
+        {
+            ApplyRLResult(levelNumber, false, "RL manager not found. Staying on same level.");
+            return;
+        }
+
+        RLManager_Game3.RLDecisionResult result =
+            manager.ProcessLatestBlockFromJson(blocksQueuePath, levelNumber);
+
+        ApplyRLResult(result.recommendedLevel, result.allowNextLevel, result.reason);
     }
 
     public void ApplyRLResult(int recommendedLevel, bool allowNextLevel, string reason)
@@ -380,7 +380,6 @@ public class APDGameManager : MonoBehaviour
 
         if (allowNextLevel)
         {
-            // RL says proceed -> show only Next Level
             if (nextGameButton != null)
                 nextGameButton.gameObject.SetActive(false);
 
@@ -392,7 +391,6 @@ public class APDGameManager : MonoBehaviour
         }
         else
         {
-            // RL says repeat -> show only Next Game
             if (nextGameButton != null)
                 nextGameButton.gameObject.SetActive(true);
 
