@@ -1,0 +1,402 @@
+{
+  "entries": [
+  {
+    "Difficulty": 0,
+    "MistakesBucket": 2,
+    "TimeBucket": 2,
+    "Action": 1,
+    "Value": 0.0225
+  },
+  {
+    "Difficulty": 1,
+    "MistakesBucket": 0,
+    "TimeBucket": 2,
+    "Action": 1,
+    "Value": 0
+  },
+  {
+    "Difficulty": 1,
+    "MistakesBucket": 1,
+    "TimeBucket": 0,
+    "Action": 2,
+    "Value": -0.16050458
+  },
+  {
+    "Difficulty": 2,
+    "MistakesBucket": 0,
+    "TimeBucket": 0,
+    "Action": 0,
+    "Value": 0.11244941
+  },
+  {
+    "Difficulty": 0,
+    "MistakesBucket": 1,
+    "TimeBucket": 0,
+    "Action": 0,
+    "Value": -0.018382832
+  },
+  {
+    "Difficulty": 0,
+    "MistakesBucket": 1,
+    "TimeBucket": 2,
+    "Action": 1,
+    "Value": 0.14534484
+  },
+  {
+    "Difficulty": 1,
+    "MistakesBucket": 2,
+    "TimeBucket": 1,
+    "Action": 0,
+    "Value": -0.07071585
+  },
+  {
+    "Difficulty": 0,
+    "MistakesBucket": 2,
+    "TimeBucket": 1,
+    "Action": 2,
+    "Value": -0.01930837
+  },
+  {
+    "Difficulty": 2,
+    "MistakesBucket": 1,
+    "TimeBucket": 1,
+    "Action": 1,
+    "Value": 0.092768155
+  },
+  {
+    "Difficulty": 1,
+    "MistakesBucket": 1,
+    "TimeBucket": 0,
+    "Action": 0,
+    "Value": 0.029765172
+  },
+  {
+    "Difficulty": 0,
+    "MistakesBucket": 1,
+    "TimeBucket": 1,
+    "Action": 1,
+    "Value": 0.14145367
+  },
+  {
+    "Difficulty": 1,
+    "MistakesBucket": 1,
+    "TimeBucket": 1,
+    "Action": 0,
+    "Value": -0.045750424
+  },
+  {
+    "Difficulty": 0,
+    "MistakesBucket": 1,
+    "TimeBucket": 2,
+    "Action": 0,
+    "Value": -0.025
+  },
+  {
+    "Difficulty": 0,
+    "MistakesBucket": 1,
+    "TimeBucket": 2,
+    "Action": 2,
+    "Value": 0.024280384
+  },
+  {
+    "Difficulty": 2,
+    "MistakesBucket": 1,
+    "TimeBucket": 2,
+    "Action": 0,
+    "Value": -0.02425
+  },
+  {
+    "Difficulty": 1,
+    "MistakesBucket": 1,
+    "TimeBucket": 1,
+    "Action": 1,
+    "Value": 0.11350562
+  },
+  {
+    "Difficulty": 2,
+    "MistakesBucket": 0,
+    "TimeBucket": 0,
+    "Action": 1,
+    "Value": -0.0475
+  },
+  {
+    "Difficulty": 1,
+    "MistakesBucket": 0,
+    "TimeBucket": 0,
+    "Action": 2,
+    "Value": -0.069325
+  },
+  {
+    "Difficulty": 0,
+    "MistakesBucket": 1,
+    "TimeBucket": 0,
+    "Action": 2,
+    "Value": -0.01625945
+  },
+  {
+    "Difficulty": 2,
+    "MistakesBucket": 0,
+    "TimeBucket": 1,
+    "Action": 0,
+    "Value": 0.0043292493
+  },
+  {
+    "Difficulty": 0,
+    "MistakesBucket": 1,
+    "TimeBucket": 1,
+    "Action": 2,
+    "Value": -0.018061724
+  },
+  {
+    "Difficulty": 1,
+    "MistakesBucket": 1,
+    "TimeBucket": 1,
+    "Action": 2,
+    "Value": -0.07313544
+  },
+  {
+    "Difficulty": 2,
+    "MistakesBucket": 0,
+    "TimeBucket": 1,
+    "Action": 2,
+    "Value": -0.048575
+  },
+  {
+    "Difficulty": 2,
+    "MistakesBucket": 1,
+    "TimeBucket": 0,
+    "Action": 0,
+    "Value": 0.15898997
+  },
+  {
+    "Difficulty": 0,
+    "MistakesBucket": 1,
+    "TimeBucket": 0,
+    "Action": 1,
+    "Value": 0.08218512
+  },
+  {
+    "Difficulty": 2,
+    "MistakesBucket": 1,
+    "TimeBucket": 1,
+    "Action": 0,
+    "Value": -0.0235525
+  },
+  {
+    "Difficulty": 1,
+    "MistakesBucket": 1,
+    "TimeBucket": 2,
+    "Action": 0,
+    "Value": -0.06673059
+  },
+  {
+    "Difficulty": 0,
+    "MistakesBucket": 2,
+    "TimeBucket": 2,
+    "Action": 2,
+    "Value": 0.05570873
+  },
+  {
+    "Difficulty": 2,
+    "MistakesBucket": 0,
+    "TimeBucket": 2,
+    "Action": 0,
+    "Value": -0.02369725
+  },
+  {
+    "Difficulty": 1,
+    "MistakesBucket": 1,
+    "TimeBucket": 0,
+    "Action": 1,
+    "Value": 0.017344143
+  },
+  {
+    "Difficulty": 1,
+    "MistakesBucket": 2,
+    "TimeBucket": 0,
+    "Action": 0,
+    "Value": -0.049325
+  },
+  {
+    "Difficulty": 0,
+    "MistakesBucket": 2,
+    "TimeBucket": 0,
+    "Action": 0,
+    "Value": -0.049250003
+  },
+  {
+    "Difficulty": 1,
+    "MistakesBucket": 2,
+    "TimeBucket": 1,
+    "Action": 1,
+    "Value": 0.103851974
+  },
+  {
+    "Difficulty": 1,
+    "MistakesBucket": 2,
+    "TimeBucket": 2,
+    "Action": 1,
+    "Value": 0
+  },
+  {
+    "Difficulty": 1,
+    "MistakesBucket": 1,
+    "TimeBucket": 2,
+    "Action": 1,
+    "Value": 0.11672337
+  },
+  {
+    "Difficulty": 2,
+    "MistakesBucket": 1,
+    "TimeBucket": 0,
+    "Action": 1,
+    "Value": 0.026808193
+  },
+  {
+    "Difficulty": 0,
+    "MistakesBucket": 2,
+    "TimeBucket": 0,
+    "Action": 1,
+    "Value": 0.07112628
+  },
+  {
+    "Difficulty": 2,
+    "MistakesBucket": 1,
+    "TimeBucket": 2,
+    "Action": 1,
+    "Value": -0.021471342
+  },
+  {
+    "Difficulty": 1,
+    "MistakesBucket": 2,
+    "TimeBucket": 0,
+    "Action": 1,
+    "Value": 0.0732742
+  },
+  {
+    "Difficulty": 1,
+    "MistakesBucket": 2,
+    "TimeBucket": 1,
+    "Action": 2,
+    "Value": 0.0011820195
+  },
+  {
+    "Difficulty": 0,
+    "MistakesBucket": 0,
+    "TimeBucket": 1,
+    "Action": 0,
+    "Value": -0.023291921
+  },
+  {
+    "Difficulty": 0,
+    "MistakesBucket": 0,
+    "TimeBucket": 2,
+    "Action": 1,
+    "Value": 0.0015272687
+  },
+  {
+    "Difficulty": 1,
+    "MistakesBucket": 0,
+    "TimeBucket": 1,
+    "Action": 0,
+    "Value": 0.02698584
+  },
+  {
+    "Difficulty": 1,
+    "MistakesBucket": 0,
+    "TimeBucket": 0,
+    "Action": 0,
+    "Value": 0.22437508
+  },
+  {
+    "Difficulty": 0,
+    "MistakesBucket": 0,
+    "TimeBucket": 0,
+    "Action": 0,
+    "Value": 0.032579634
+  },
+  {
+    "Difficulty": 1,
+    "MistakesBucket": 2,
+    "TimeBucket": 0,
+    "Action": 2,
+    "Value": 0.0020317296
+  },
+  {
+    "Difficulty": 2,
+    "MistakesBucket": 2,
+    "TimeBucket": 1,
+    "Action": 0,
+    "Value": -0.025
+  },
+  {
+    "Difficulty": 0,
+    "MistakesBucket": 2,
+    "TimeBucket": 1,
+    "Action": 0,
+    "Value": -0.07727603
+  },
+  {
+    "Difficulty": 0,
+    "MistakesBucket": 2,
+    "TimeBucket": 1,
+    "Action": 1,
+    "Value": 0.07285831
+  },
+  {
+    "Difficulty": 1,
+    "MistakesBucket": 2,
+    "TimeBucket": 2,
+    "Action": 0,
+    "Value": -0.048631232
+  },
+  {
+    "Difficulty": 2,
+    "MistakesBucket": 1,
+    "TimeBucket": 2,
+    "Action": 2,
+    "Value": 0.0225
+  },
+  {
+    "Difficulty": 2,
+    "MistakesBucket": 0,
+    "TimeBucket": 2,
+    "Action": 1,
+    "Value": 0.022566196
+  },
+  {
+    "Difficulty": 1,
+    "MistakesBucket": 0,
+    "TimeBucket": 2,
+    "Action": 0,
+    "Value": -0.020997204
+  },
+  {
+    "Difficulty": 2,
+    "MistakesBucket": 2,
+    "TimeBucket": 0,
+    "Action": 0,
+    "Value": 0.026898144
+  },
+  {
+    "Difficulty": 1,
+    "MistakesBucket": 0,
+    "TimeBucket": 1,
+    "Action": 1,
+    "Value": 0.002198147
+  },
+  {
+    "Difficulty": 2,
+    "MistakesBucket": 1,
+    "TimeBucket": 1,
+    "Action": 2,
+    "Value": 0.00075000006
+  },
+  {
+    "Difficulty": 0,
+    "MistakesBucket": 2,
+    "TimeBucket": 2,
+    "Action": 0,
+    "Value": -0.048215847
+  }
+]}

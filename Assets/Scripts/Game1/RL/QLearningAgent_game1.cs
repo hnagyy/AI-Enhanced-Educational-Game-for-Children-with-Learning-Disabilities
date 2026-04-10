@@ -20,7 +20,7 @@ public class QLearningAgent_game1
     // THESE ARE FOR ONLINE TRAINIGN
     private float alpha = 0.1f;
     private float gamma = 0f;
-    public  float epsilon = 0.30f;
+    public  float epsilon = 0.00f;
     private float epsilonDecay = 0.99f;
     private float minEpsilon = 0.05f;
 
