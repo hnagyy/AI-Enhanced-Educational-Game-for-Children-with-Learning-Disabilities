@@ -55,7 +55,7 @@ private string jsonPath;
         //    Debug.Log("Copied pretrained Q-table to persistent path for first run.");
         //}
 
-        rlManager = new RLManagerGame2("G1_qtable_good.json");
+        rlManager = new RLManagerGame2("Qtable_good_g05.json");
 
         uiManager.InitializeUI();
         GenerateNewProblem();
